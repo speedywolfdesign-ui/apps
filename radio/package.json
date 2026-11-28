@@ -1,0 +1,9 @@
+{
+  "name": "retro-radio-github-pages",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static GitHub Pages edition of Retro Radio",
+  "scripts": {
+    "start": "python3 -m http.server 8080"
+  }
+}

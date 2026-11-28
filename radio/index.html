@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Retro Radio · Live India FM</title>
+  <meta name="description" content="A retro-styled working web radio tuned to live Indian stations from the free Radio Browser API." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="room">
+    <main class="radio" id="radio" aria-label="Retro radio">
+
+      <!-- corner screws -->
+      <span class="screw tl" aria-hidden="true"></span>
+      <span class="screw tr" aria-hidden="true"></span>
+      <span class="screw bl" aria-hidden="true"></span>
+      <span class="screw br" aria-hidden="true"></span>
+
+      <!-- ============ TOP: brand + power ============ -->
+      <header class="panel top">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">◉</div>
+          <div class="brand-text">
+            <h1>RETRO&nbsp;RADIO</h1>
+            <p class="model">Model RR-108 · Stereo FM/AM · LIVE INDIA</p>
+          </div>
+        </div>
+
+        <div class="power-block">
+          <span class="lamp lamp-fm" id="lampFM" title="FM">FM</span>
+          <span class="lamp lamp-live" id="lampLive" title="Live">LIVE</span>
+          <span class="lamp lamp-stereo" id="lampStereo" title="Stereo">STEREO</span>
+          <button class="power" id="powerBtn" type="button" aria-pressed="false" title="Power (P)">
+            <span class="power-led" id="powerLed"></span>
+            <span class="power-label">POWER</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ============ DISPLAY ============ -->
+      <section class="panel display-wrap" aria-label="Display">
+        <div class="led" id="led">
+          <div class="led-row led-top">
+            <span class="led-ch" id="ledChannel">CH --</span>
+            <span class="led-status" id="ledStatus">POWERED OFF</span>
+            <span class="led-clock" id="ledClock">--:--:--</span>
+          </div>
+
+          <div class="led-station">
+            <div class="marquee" id="marquee"><span id="ledStation">RETRO RADIO</span></div>
+          </div>
+
+          <div class="led-row led-mid">
+            <span id="ledMeta">TURN THE POWER ON</span>
+          </div>
+
+          <div class="led-row led-bottom">
+            <span class="led-vol" id="ledVol">VOL 80%</span>
+            <span class="led-time" id="ledTime">00:00</span>
+            <span class="led-sleep" id="ledSleep"></span>
+            <span class="led-mode" id="ledMode">MONO → STEREO</span>
+          </div>
+
+          <!-- equalizer -->
+          <div class="eq" id="eq" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+        </div>
+
+        <!-- VU meters -->
+        <div class="vu-wrap" aria-hidden="true">
+          <div class="vu"><span class="vu-label">L</span><div class="vu-track"><span class="vu-needle" id="vuL"></span></div></div>
+          <div class="vu"><span class="vu-label">R</span><div class="vu-track"><span class="vu-needle" id="vuR"></span></div></div>
+        </div>
+      </section>
+
+      <!-- ============ TUNER DIAL ============ -->
+      <section class="panel tuner" aria-label="Tuning dial">
+        <div class="dial" id="dial">
+          <div class="dial-scale" aria-hidden="true">
+            <span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108</span>
+          </div>
+          <button class="knob knob-tune" id="tuneKnob" type="button"
+                  aria-label="Tuning knob. Drag, or use arrow keys, to change station. Left/right also work.">
+            <span class="knob-indicator"></span>
+          </button>
+          <div class="needle-readout" id="needleReadout">CH 1 / 10</div>
+        </div>
+
+        <div class="tune-buttons">
+          <button class="btn btn-round" id="prevBtn" type="button" title="Previous station" aria-label="Previous station">◀&#xFE0E; PREV</button>
+          <button class="btn btn-round accent" id="nextBtn" type="button" title="Next station" aria-label="Next station">NEXT ▶&#xFE0E;</button>
+        </div>
+      </section>
+
+      <!-- ============ MAIN CONTROLS ============ -->
+      <section class="panel controls" aria-label="Transport controls">
+        <div class="transport">
+          <button class="btn" id="playBtn" type="button" title="Play / Pause (Space)" aria-label="Play or pause">▶&#xFE0E; PLAY</button>
+          <button class="btn" id="stopBtn" type="button" title="Stop" aria-label="Stop">■ STOP</button>
+          <button class="btn" id="muteBtn" type="button" aria-pressed="false" title="Mute (M)" aria-label="Mute">MUTE</button>
+          <button class="btn" id="shuffleBtn" type="button" title="Random station" aria-label="Random station">RANDOM</button>
+          <button class="btn" id="refreshBtn" type="button" title="Reload stations" aria-label="Reload stations">SCAN</button>
+        </div>
+
+        <div class="volume-block">
+          <span class="vol-minus">−</span>
+          <button class="knob knob-vol" id="volKnob" type="button" aria-label="Volume knob. Drag or use arrow keys.">
+            <span class="knob-indicator"></span>
+          </button>
+          <span class="vol-plus">+</span>
+          <input type="range" id="volSlider" class="slider" min="0" max="100" value="80" step="1" aria-label="Volume" />
+          <button class="btn btn-small" id="volDownBtn" type="button" aria-label="Volume down" title="Volume down">−</button>
+          <button class="btn btn-small" id="volUpBtn" type="button" aria-label="Volume up" title="Volume up">+</button>
+        </div>
+
+        <label class="sleep-block">
+          <span>SLEEP</span>
+          <select id="sleepTimer" aria-label="Sleep timer">
+            <option value="0">OFF</option>
+            <option value="5">5 MIN</option>
+            <option value="15">15 MIN</option>
+            <option value="30">30 MIN</option>
+            <option value="60">60 MIN</option>
+          </select>
+        </label>
+      </section>
+
+      <!-- ============ PRESETS ============ -->
+      <section class="panel presets" aria-label="Station presets">
+        <span class="presets-label">PRESETS</span>
+        <div class="preset-grid" id="presetGrid"></div>
+      </section>
+
+      <!-- ============ SPEAKERS ============ -->
+      <div class="speakers" aria-hidden="true">
+        <div class="grille"></div>
+        <div class="grille"></div>
+      </div>
+
+    </main>
+
+    <!-- ============ STATION LIST ============ -->
+    <section class="stations" aria-label="Stations">
+      <div class="stations-head">
+        <h2>STATIONS <span class="stations-src">Radio Browser · India · live</span></h2>
+        <input type="search" id="search" class="search" placeholder="Filter stations…" aria-label="Filter stations" />
+      </div>
+      <ol class="station-list" id="stationList"></ol>
+    </section>
+
+    <footer class="footer">
+      <span>Data: <a href="https://api.radio-browser.info/" target="_blank" rel="noopener">Radio Browser</a> free API</span>
+      <span>Keys: <kbd>Space</kbd> play · <kbd>←</kbd>/<kbd>→</kbd> tune · <kbd>↑</kbd>/<kbd>↓</kbd> volume · <kbd>M</kbd> mute · <kbd>P</kbd> power</span>
+    </footer>
+  </div>
+
+  <audio id="audio" preload="none" playsinline></audio>
+
+  <script src="app.js"></script>
+</body>
+</html>
