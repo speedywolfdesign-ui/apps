@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFiSense - Object Detection</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+  body{background:#0f172a;color:white;padding:20px}
+  h1{text-align:center;color:#38bdf8;margin-bottom:5px}
+  p.sub{text-align:center;color:#94a3b8;margin-bottom:20px}
+  .dashboard{display:grid;grid-template-columns:1fr 1fr;gap:15px;max-width:900px;margin:auto}
+  .card{background:#1e293b;padding:20px;border-radius:15px;border:1px solid #334155}
+  .card h3{color:#facc15;margin-bottom:10px}
+  #status{font-size:28px;font-weight:bold;color:#4ade80}
+  #signalBar{height:20px;background:#334155;border-radius:10px;overflow:hidden;margin:10px 0}
+  #signalFill{height:100%;width:50%;background:linear-gradient(90deg,#38bdf8,#4ade80);transition:0.3s}
+  canvas{width:100%;height:180px;background:#020617;border-radius:10px}
+  button{width:100%;padding:15px;border:none;border-radius:10px;font-size:18px;font-weight:bold;cursor:pointer;background:#38bdf8;color:#0f172a;margin-top:15px}
+  button:hover{background:#7dd3fc}
+  .log{font-size:13px;color:#cbd5e1;height:100px;overflow-y:auto;background:#020617;padding:10px;border-radius:8px}
+  @media(max-width:600px){.dashboard{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<h1>📶 WiFiSense</h1>
+<p class="sub">Object Detection Through WiFi Signal</p>
+
+<div class="dashboard">
+  <div class="card">
+    <h3>Live Detection</h3>
+    <div id="status">NO OBJECT</div>
+    <p>Signal Strength: <span id="rssi">-55 dBm</span></p>
+    <div id="signalBar"><div id="signalFill"></div></div>
+    <p>Movement: <span id="movement">Stable</span></p>
+    <p>Distance: <span id="distance">2.1m</span></p>
+  </div>
+
+  <div class="card">
+    <h3>WiFi Waveform (CSI)</h3>
+    <canvas id="wave"></canvas>
+  </div>
+
+  <div class="card">
+    <h3>How It Works</h3>
+    <p>1. Router sends WiFi waves<br>
+       2. Human / Object blocks / reflects waves<br>
+       3. Signal (RSSI / CSI) changes<br>
+       4. JS detects change = Object Found!</p>
+    <button onclick="startDetection()">▶ START SCANNING</button>
+    <button onclick="simulateObject()" style="background:#facc15">🚶 SIMULATE PERSON WALKING</button>
+  </div>
+
+  <div class="card">
+    <h3>Live Log</h3>
+    <div class="log" id="log">Waiting to start...</div>
+  </div>
+</div>
+
+<script>
+  let scanning = false;
+  let baseRSSI = -55;
+  let canvas = document.getElementById('wave');
+  let ctx = canvas.getContext('2d');
+  let points = Array(60).fill(0);
+
+  function log(msg){
+    let l = document.getElementById('log');
+    l.innerHTML = new Date().toLocaleTimeString() + " - " + msg + "<br>" + l.innerHTML;
+  }
+
+  function startDetection(){
+    scanning = true;
+    log("Scanning Started... WiFi Router Connected");
+    log("Baseline Signal Saved: -55 dBm");
+    alert("Scanning Started! Now press SIMULATE PERSON to test.");
+  }
+
+  function simulateObject(){
+    if(!scanning){ alert("First press START SCANNING"); return; }
+    // Simulate a person disturbing WiFi signal
+    let drop = Math.floor(Math.random()*20)+15;
+    let newRSSI = baseRSSI - drop;
+    document.getElementById('rssi').innerText = newRSSI + " dBm";
+    document.getElementById('signalFill').style.width = (100 + newRSSI) + "%";
+    document.getElementById('status').innerText = "⚠️ OBJECT DETECTED!";
+    document.getElementById('status').style.color = "#f87171";
+    document.getElementById('movement').innerText = "Movement Detected";
+    document.getElementById('distance').innerText = (Math.random()*2+0.5).toFixed(1)+"m";
+    log("OBJECT DETECTED! Signal dropped to "+newRSSI+" dBm");
+    
+    // Add big spike to waveform
+    for(let i=0;i<10;i++) points.push(Math.random()*60-30);
+    
+    setTimeout(()=>{
+      document.getElementById('status').innerText = "NO OBJECT";
+      document.getElementById('status').style.color = "#4ade80";
+      document.getElementById('rssi').innerText = baseRSSI + " dBm";
+      document.getElementById('movement').innerText = "Stable";
+      log("Area Clear Again");
+    }, 3000);
+  }
+
+  // Waveform animation
+  function drawWave(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.beginPath();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    points.shift();
+    points.push(Math.random()*8-4);
+    for(let i=0;i<points.length;i++){
+      let x = i * (canvas.width/points.length);
+      let y = canvas.height/2 + points[i];
+      if(i==0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    requestAnimationFrame(drawWave);
+  }
+  drawWave();
+</script>
+</body>
+</html>
