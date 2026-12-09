@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Audio to Text</title>
+<style>
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+  body{margin:0;background:#0f0f12;color:#fff;padding:16px}
+  .wrap{max-width:720px;margin:0 auto}
+  h1{font-size:24px;margin:8px 0 4px}
+  p{color:#aaa;font-size:14px;margin:0 0 16px}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  select,button{padding:12px 16px;border-radius:12px;border:0;font-size:15px;font-weight:600}
+  select{background:#222;color:#fff;flex:1}
+  .start{background:#ff3b30;color:#fff}
+  .start.listening{background:#22c55e}
+  .stop{background:#333;color:#fff}
+  .clear{background:#222;color:#fff}
+  .actions{display:flex;gap:10px;margin-top:12px}
+  .actions button{flex:1;background:#1e1e24;color:#fff;border:1px solid #333}
+  #output{background:#1a1a1f;border:1px solid #2a2a2f;border-radius:16px;min-height:260px;padding:16px;line-height:1.7;font-size:17px;white-space:pre-wrap}
+  #status{font-size:13px;color:#888;margin:10px 0}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-right:6px}
+  .dot.on{background:#f00;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.3}}
+  .interim{color:#888}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎙️ Live Audio to Text</h1>
+  <p>Tap Start and speak. Your words will appear here live.</p>
+
+  <div class="controls">
+    <select id="lang">
+      <option value="en-IN">English (India)</option>
+      <option value="en-US">English (US)</option>
+      <option value="hi-IN">Hindi</option>
+      <option value="mr-IN">Marathi</option>
+      <option value="en-IN" selected>Hinglish (English + Hindi)</option>
+    </select>
+  </div>
+
+  <div class="controls">
+    <button id="startBtn" class="start">● Start Listening</button>
+    <button id="stopBtn" class="stop">■ Stop</button>
+    <button id="clearBtn" class="clear">Clear</button>
+  </div>
+
+  <div id="status"><span class="dot" id="dot"></span><span id="statusText">Ready - allow mic permission</span></div>
+
+  <div id="output">Your live transcription will show here...</div>
+
+  <div class="actions">
+    <button id="copyBtn">Copy Text</button>
+    <button id="downloadBtn">Download .txt</button>
+  </div>
+</div>
+
+<script>
+let recognition, finalText = "", listening = false;
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const clearBtn = document.getElementById('clearBtn');
+const output = document.getElementById('output');
+const statusText = document.getElementById('statusText');
+const dot = document.getElementById('dot');
+const langSelect = document.getElementById('lang');
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRecognition) {
+  statusText.textContent = "Not supported in this browser. Please open in Google Chrome.";
+} else {
+  recognition = new SpeechRecognition();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onresult = (e) => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalText += e.results[i][0].transcript + " ";
+      else interim += e.results[i][0].transcript;
+    }
+    output.innerHTML = finalText + `<span class="interim">${interim}</span>`;
+  };
+
+  recognition.onend = () => {
+    if (listening) recognition.start(); // auto-restart for long talks
+  };
+  recognition.onerror = (e) => {
+    statusText.textContent = "Error: " + e.error + " - tap Start again";
+  };
+}
+
+startBtn.onclick = () => {
+  if (!recognition) return;
+  recognition.lang = langSelect.value;
+  finalText = output.innerText === "Your live transcription will show here..." ? "" : finalText;
+  listening = true;
+  recognition.start();
+  startBtn.textContent = "● Listening...";
+  startBtn.classList.add('listening');
+  dot.classList.add('on');
+  statusText.textContent = "Listening... Speak now";
+};
+
+stopBtn.onclick = () => {
+  listening = false;
+  if (recognition) recognition.stop();
+  startBtn.textContent = "● Start Listening";
+  startBtn.classList.remove('listening');
+  dot.classList.remove('on');
+  statusText.textContent = "Stopped";
+};
+
+clearBtn.onclick = () => {
+  finalText = "";
+  output.textContent = "";
+};
+
+document.getElementById('copyBtn').onclick = async () => {
+  await navigator.clipboard.writeText(output.innerText);
+  alert("Copied!");
+};
+
+document.getElementById('downloadBtn').onclick = () => {
+  const blob = new Blob([output.innerText], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'transcription.txt';
+  a.click();
+};
+</script>
+</body>
+</html>
