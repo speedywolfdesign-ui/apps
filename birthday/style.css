@@ -10,15 +10,26 @@
 
 html, body {
   height: 100%;
+  height: 100dvh;
   background: radial-gradient(ellipse at center, #2a2346 0%, #120f1f 100%);
   overflow: hidden;
+  overscroll-behavior: none;
   font-family: 'Poppins', system-ui, sans-serif;
   color: #fff;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  /* no pinch-zoom, double-tap zoom or scrolling while playing */
+  touch-action: none;
 }
+body { position: fixed; inset: 0; }
+
+/* Show keyboard or touch wording depending on the device (html.touch is set in game.js) */
+.touch-only { display: none; }
+html.touch .touch-only { display: revert; }
+html.touch .kb-only { display: none; }
+html.no-fs .fs-btn { display: none; }
 
 #stage {
   position: absolute;
@@ -33,7 +44,12 @@ html, body {
   background: #2b2548;
 }
 
-#game { position: absolute; inset: 0; width: 1280px; height: 720px; display: block; }
+/* On phones the stage fills the screen edge to edge */
+@media (max-width: 1000px), (max-height: 600px) {
+  #stage { border-radius: 0; box-shadow: none; }
+}
+
+#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .screen { position: absolute; inset: 0; display: none; }
 .screen.show { display: block; }
@@ -85,6 +101,20 @@ kbd {
 }
 .icon-btn svg { width: 24px; height: 24px; fill: currentColor; }
 .icon-btn:hover { background: rgba(40, 36, 60, 0.9); }
+.icon-btn svg text { fill: currentColor; }
+.btn-link {
+  margin-top: 14px;
+  border: none;
+  background: none;
+  color: #fff;
+  font: 700 20px 'Poppins', sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-shadow: 0 1px 4px #000;
+  cursor: pointer;
+  padding: 8px 16px;
+}
+.btn-link:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 8px; }
 #muteBtn .cross { display: none; }
 #muteBtn.muted .cross { display: inline; }
 #muteBtn.muted .waves { display: none; }
@@ -96,19 +126,19 @@ kbd {
   position: absolute;
   left: 0;
   bottom: -6px;
-  /* "stand" frame of assets/sprites.png (x 397, y 4, 428×408) at 1.45× */
-  width: 621px;
-  height: 592px;
+  /* "stand" frame of assets/sprites.png (x 397, y 4, 428×408) at --hs (set in game.js per screen shape) */
+  width: calc(428px * var(--hs, 1.45));
+  height: calc(408px * var(--hs));
   background: url('assets/sprites.png') no-repeat;
-  background-size: 1789.3px auto;
-  background-position: -575.65px -5.8px;
+  background-size: calc(1234px * var(--hs)) auto;
+  background-position: calc(-397px * var(--hs)) calc(-4px * var(--hs));
   filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
   animation: heroIn 0.9s ease-out both;
 }
 
 .title-col {
   position: absolute;
-  left: 600px;
+  right: 40px;
   top: 34px;
   width: 640px;
   display: flex;
@@ -163,7 +193,7 @@ kbd {
 .howto svg { width: 150px; height: 50px; margin-top: 6px; }
 
 #playBtn { margin-top: 26px; animation: pulse 1.6s ease-in-out 1s infinite; }
-.tiny { margin-top: 14px; font-size: 14px; opacity: 0.8; text-shadow: 0 1px 3px #000; }
+.corner-actions { position: absolute; top: 20px; right: 22px; display: flex; gap: 10px; }
 
 /* ---------- HUD ---------- */
 #hud {
@@ -175,9 +205,8 @@ kbd {
   z-index: 4;
 }
 #hud.show { opacity: 1; }
-#hud button { pointer-events: auto; position: absolute; top: 20px; }
-#pauseBtn { left: 22px; }
-#muteBtn { left: 80px; }
+.hud-buttons { position: absolute; left: 22px; top: 20px; display: flex; gap: 10px; }
+#hud.show .hud-buttons { pointer-events: auto; }
 
 .timer {
   position: absolute;
@@ -194,6 +223,33 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 .timer svg { width: 28px; height: 28px; }
+
+/* current design phase, under the timer */
+.phase {
+  position: absolute;
+  left: 50%;
+  top: 84px;
+  transform: translateX(-50%);
+  padding: 5px 16px;
+  border-radius: 16px;
+  background: var(--panel);
+  font: 700 17px 'Poppins', sans-serif;
+  white-space: nowrap;
+}
+.phase:empty { display: none; }
+.phase.pop { animation: phasePop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes phasePop { from { transform: translateX(-50%) scale(0.6); opacity: 0; } }
+html.touch .phase { font-size: 24px; top: 96px; }
+html.portrait .phase { top: 196px; }
+/* a dark pill keeps the labels readable over the light wireframe paper */
+.stage-label {
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: rgba(20, 18, 30, 0.55);
+  color: rgba(255, 255, 255, 0.7);
+  transition: color 0.3s, background 0.3s;
+}
+.stage-label.active { color: var(--yellow); background: rgba(20, 18, 30, 0.8); }
 
 .progress { position: absolute; right: 56px; top: 22px; width: 250px; height: 44px; }
 .progress .track {
@@ -226,6 +282,17 @@ kbd {
   margin-left: -20px;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
 }
+.stage-label {
+  position: absolute;
+  top: 44px;
+  transform: translateX(-50%);
+  font: 700 14px 'Poppins', sans-serif;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+html.touch .stage-label { font-size: 20px; }
 .progress .flag { position: absolute; right: -24px; top: 0; width: 24px; height: 28px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
 
 #count {
@@ -273,10 +340,122 @@ kbd {
 }
 #pauseScreen h2 { font: 400 72px 'Kaushan Script', cursive; color: var(--yellow); margin-bottom: 16px; }
 
+/* ---------- How to play ---------- */
+/* centered with flex, not a transform: the pop-in animation animates transform and would undo it */
+#helpScreen { background: rgba(10, 8, 20, 0.6); backdrop-filter: blur(3px); z-index: 9; }
+#helpScreen.show { display: flex; align-items: center; justify-content: center; }
+.help-panel {
+  position: relative;
+  width: 860px;
+  max-width: calc(100% - 48px);
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+  padding: 30px 48px 32px;
+  border-radius: 24px;
+  background: rgba(22, 20, 34, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-align: center;
+  animation: fadeDown 0.3s ease-out both;
+}
+.help-panel h2 { font: 400 68px 'Kaushan Script', cursive; color: var(--yellow); line-height: 1.1; margin-bottom: 14px; }
+.steps { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; text-align: left; }
+.steps li {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.step-icon { font-size: 40px; line-height: 1; }
+.steps b { font-size: 24px; }
+.steps p { font-size: 19px; line-height: 1.35; opacity: 0.88; margin-top: 2px; }
+.keys { margin-top: 18px; font-size: 18px; opacity: 0.85; }
+#helpCloseBtn { margin-top: 22px; }
+
+/* ---------- Touch devices: everything is shown at about half size, so scale controls up ---------- */
+html.touch .icon-btn { width: 84px; height: 84px; border-radius: 20px; }
+html.touch .icon-btn svg { width: 42px; height: 42px; }
+html.touch .hud-buttons { gap: 16px; }
+html.touch .btn-yellow { font-size: 44px; padding: 18px 80px; }
+html.touch .btn-link { font-size: 28px; }
+html.touch .howto { font-size: 30px; }
+html.touch #hint { font-size: 30px; padding: 14px 32px; top: 128px; }
+html.touch .timer { font-size: 36px; }
+html.touch .help-panel { width: 1120px; padding: 26px 48px 30px; }
+html.touch .help-panel h2 { font-size: 76px; }
+html.touch .steps b { font-size: 32px; }
+html.touch .steps p { font-size: 27px; }
+html.touch .step-icon { font-size: 52px; }
+html.touch #replayBtn { font-size: 36px; padding: 14px 52px; }
+
+/* ---------- On-screen JUMP button (touch only) ---------- */
+/* bottom-left, behind the rider: bottom-right would cover obstacles coming in from the right */
+#jumpBtn {
+  position: absolute;
+  left: 24px;
+  bottom: 22px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  border: 6px solid rgba(255, 255, 255, 0.9);
+  background: radial-gradient(circle at 35% 30%, #ffe27a, var(--yellow) 55%, var(--yellow-dark));
+  color: #17151f;
+  font: 800 34px 'Poppins', sans-serif;
+  letter-spacing: 1px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.35), 0 14px 30px rgba(0, 0, 0, 0.45);
+  z-index: 7;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.08s ease;
+  touch-action: none;
+}
+#jumpBtn svg { width: 64px; height: 64px; }
+html.touch #jumpBtn { display: flex; }
+html.touch #jumpBtn.show { opacity: 0.92; pointer-events: auto; }
+#jumpBtn.pressed { transform: scale(0.9); }
+
+.jump-chip {
+  display: inline-block;
+  font-weight: 800;
+  font-size: 0.85em;
+  color: #17151f;
+  background: var(--yellow);
+  border-radius: 999px;
+  padding: 0 12px;
+  margin: 0 2px;
+  box-shadow: 0 3px 0 var(--yellow-dark);
+}
+
+/* ---------- Responsive layouts (html.narrow / html.portrait are set in game.js) ---------- */
+/* Narrow landscape (4:3 tablets, small laptops): tighter title so it clears the rider */
+html.narrow .title-col, html.narrow #bday { width: 560px; right: 24px; }
+html.narrow .logo .w1 { font-size: 90px; margin-left: -90px; }
+html.narrow .logo .w2 { font-size: 100px; }
+html.narrow #bday .l1 { font-size: 80px; }
+html.narrow #bday .l2 { font-size: 116px; }
+
+/* Portrait phones: stack everything in one centered column */
+html.portrait #hero { left: calc(50% - 214px * var(--hs)); }
+/* centered in the sky above the hero (hero ≈ 650px tall, title block ≈ 640px) */
+html.portrait .title-col { left: 0; right: 0; width: auto; top: max(110px, calc((100% - 1290px) / 2)); }
+html.portrait .title-col::before { top: 10px; height: 340px; }
+html.portrait .corner-actions { top: 24px; }
+html.portrait .timer { top: 128px; }
+html.portrait #hint { top: 270px; }
+html.portrait #count { top: 30%; }
+html.portrait #bday { left: 0; right: 0; width: auto; top: 140px; }
+html.portrait .steps { grid-template-columns: 1fr; }
+html.portrait.touch .help-panel { width: 820px; }
+
 /* ---------- Victory ---------- */
 #bday {
   position: absolute;
-  left: 600px;
+  right: 40px;
   top: 34px;
   width: 640px;
   text-align: center;
@@ -300,6 +479,53 @@ kbd {
 #bday .l2 .ch { animation-delay: calc(0.75s + var(--i) * 90ms) !important; }
 #bday .swoosh { width: 420px; opacity: 0; transform: rotate(-5deg) scaleX(0); transform-origin: left center; }
 #bday.show .swoosh { animation: swoosh 0.5s ease-out 1.45s both; }
+
+/* ---------- End-of-ride survey ---------- */
+#survey {
+  position: absolute;
+  right: 60px;
+  top: 410px;
+  width: 470px;
+  padding: 16px 22px 14px;
+  border-radius: 20px;
+  background: rgba(22, 20, 34, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  text-align: center;
+  z-index: 6;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(30px);
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.2, 1.3, 0.4, 1), visibility 0.5s;
+}
+#survey.show { opacity: 1; visibility: visible; transform: none; }
+.survey-q { font: 700 22px 'Poppins', sans-serif; }
+.faces { display: flex; justify-content: center; gap: 14px; margin-top: 10px; }
+.faces button {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 42px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, opacity 0.2s ease;
+}
+.faces button:hover { transform: scale(1.12); background: rgba(255, 255, 255, 0.16); }
+.faces button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.faces button.picked { border-color: var(--yellow); background: rgba(255, 198, 26, 0.22); transform: scale(1.15); }
+#survey.answered .faces button:not(.picked) { opacity: 0.35; }
+.survey-reply { min-height: 28px; margin-top: 10px; font: 700 19px 'Poppins', sans-serif; color: var(--yellow); }
+
+html.touch #survey { width: 620px; }
+html.touch .survey-q { font-size: 30px; }
+html.touch .faces button { width: 108px; height: 108px; font-size: 60px; }
+html.touch .survey-reply { font-size: 26px; min-height: 36px; }
+html.narrow #survey { right: 24px; width: 440px; }
+html.narrow.touch #survey { width: 540px; }
+html.narrow.touch .faces button { width: 96px; height: 96px; font-size: 52px; }
+html.portrait #survey { left: 50%; right: auto; top: 560px; margin-left: -310px; width: 620px; }
 
 #replayBtn {
   position: absolute;

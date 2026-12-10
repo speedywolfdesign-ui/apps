@@ -2,9 +2,12 @@
   'use strict';
 
   // ---------- Constants ----------
-  const W = 1280;
-  const H = 720;
-  const GROUND = 612; // y of the track surface where the tyres roll
+  // The logical world size follows the screen's shape (see fit()): landscape keeps a 720px-tall
+  // world and widens it; portrait keeps a 900px-wide world and adds sky above.
+  let W = 1280;
+  let H = 720;
+  let GROUND = 612; // y of the track surface where the tyres roll (always 108px above the bottom)
+  let portrait = false;
   const K = 1.2; // bike + rider scale
   const SPEED = 420; // px / s
   const GRAV = 2000;
@@ -30,20 +33,66 @@
     muteBtn: $('muteBtn'),
     playBtn: $('playBtn'),
     replayBtn: $('replayBtn'),
-    resumeBtn: $('resumeBtn')
+    resumeBtn: $('resumeBtn'),
+    help: $('helpScreen'),
+    helpBtn: $('helpBtn'),
+    titleHelpBtn: $('titleHelpBtn'),
+    helpCloseBtn: $('helpCloseBtn'),
+    fsButtons: document.querySelectorAll('.fs-btn'),
+    jumpBtn: $('jumpBtn'),
+    survey: $('survey'),
+    surveyReply: $('surveyReply'),
+    surveyButtons: document.querySelectorAll('#survey .faces button'),
+    phase: $('phase'),
+    stageLabels: document.querySelectorAll('.stage-label')
   };
 
+  // Touch wording/sizing: start from the device type, then follow whatever the player actually uses.
+  // Several signals, because some phone browsers report a fine pointer or hover support.
+  const root = document.documentElement;
+  const smallScreen = Math.min(window.screen.width, window.screen.height) <= 900;
+  const isTouchDevice =
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.matchMedia('(any-pointer: coarse)').matches ||
+    (navigator.maxTouchPoints > 0 && smallScreen) ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  root.classList.toggle('touch', isTouchDevice);
 
   // ---------- Layout ----------
   let ratio = 1;
   function fit() {
-    const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+    // visualViewport excludes mobile browser toolbars, so the stage never hides under them
+    const view = window.visualViewport;
+    const width = view ? view.width : window.innerWidth;
+    const height = view ? view.height : window.innerHeight;
+    const aspect = width / Math.max(1, height);
+
+    portrait = aspect < 1;
+    if (portrait) {
+      W = 900;
+      H = Math.round(Math.min(2000, W / aspect));
+    } else {
+      H = 720;
+      W = Math.round(Math.min(1800, Math.max(1024, H * aspect)));
+      if (H * aspect < 1024) H = Math.round(W / aspect); // 4:3 tablets: add sky instead of side bars
+    }
+    GROUND = H - 108;
+    root.classList.toggle('portrait', portrait);
+    root.classList.toggle('narrow', !portrait && W < 1200);
+    root.style.setProperty('--hs', portrait ? '1.6' : W < 1200 ? '1.15' : '1.45');
+
+    const scale = Math.min(width / W, height / H);
+    stage.style.width = `${W}px`;
+    stage.style.height = `${H}px`;
     stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
-    ratio = scale * (window.devicePixelRatio || 1);
+    // cap the backing store so big phones don't render a huge canvas
+    ratio = Math.min(scale * (window.devicePixelRatio || 1), 2);
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
   }
   window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', () => setTimeout(fit, 250));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
   fit();
 
   // ---------- Helpers ----------
@@ -171,7 +220,11 @@
     cheer: { x: 829, y: 4, w: 401, h: 425 }
   };
   const BIKE_WIDTH = 236; // on-screen width of the riding sprites
-  const CLOSEUP_HEIGHT = 560; // on-screen height of the victory close-ups
+  // Victory close-ups: big and centered under the text in portrait, left of the text in landscape.
+  function closeupLayout() {
+    if (portrait) return { cx: W / 2, height: Math.min(H * 0.5, 880) };
+    return { cx: W * 0.29, height: 560 * Math.min(1, W / 1280) };
+  }
 
   // pivot: fraction of the sprite height, measured up from `bottom`, that rotation turns around
   function drawSprite(name, cx, bottom, scale, alpha = 1, angle = 0, pivot = 0) {
@@ -198,10 +251,11 @@
     cam = { x: 0 };
     bike = { x: RIDER_SCREEN_X, y: 0, vy: 0, angle: 0, speed: SPEED, air: false, wobble: 0 };
     obstacles = [
-      { at: 1.3, type: 'mound', w: 120, h: 40 },
-      { at: 2.4, type: 'rock', w: 64, h: 44 },
-      { at: 3.4, type: 'log', w: 96, h: 32 },
-      { at: 4.4, type: 'mound', w: 120, h: 40 }
+      // UX pain points to jump over; `tag` is the little sign staked behind each one
+      { at: 1.3, type: 'mound', w: 120, h: 40, tag: ['SCOPE', 'CREEP'] },
+      { at: 2.4, type: 'rock', w: 64, h: 44, decor: '404', tag: ['PAGE NOT', 'FOUND'] },
+      { at: 3.4, type: 'log', w: 96, h: 32, decor: 'notes', tag: ['LAST-MINUTE', 'FEEDBACK'] },
+      { at: 4.4, type: 'rock', w: 70, h: 46, decor: 'bug', tag: ['BUG IN', 'PROD'] }
     ].map((obs) => ({ ...obs, x: RIDER_SCREEN_X + 90 + SPEED * obs.at, hit: false, passed: false }));
     gate = null;
     playTime = 0;
@@ -243,7 +297,10 @@
     ui.title.classList.remove('show');
     ui.bday.classList.remove('show');
     ui.replayBtn.classList.remove('show');
+    resetSurvey();
+    phaseIdx = -1;
     ui.hud.classList.add('show');
+    ui.jumpBtn.classList.add('show');
     state = 'countdown';
     countT = 2.4;
     lastCount = '';
@@ -278,6 +335,7 @@
     bike.speed = 0;
     bike.angle = 0;
     ui.hud.classList.remove('show');
+    ui.jumpBtn.classList.remove('show');
     setEngine(0, 30);
   }
 
@@ -299,12 +357,15 @@
 
   const FW_COLORS = ['#ff4fd8', '#ffd23f', '#4fc3ff', '#9b6bff', '#ff7a3d', '#7dff8a', '#ffffff'];
   function launchRocket() {
+    // bursts fill the sky above the mountains, however tall the screen is
+    const startY = GROUND - 90;
+    const targetY = lerp(H * 0.06, Math.max(H * 0.06 + 60, GROUND - 400), Math.random());
     rockets.push({
-      x: 160 + Math.random() * 980,
-      y: H * 0.72,
+      x: W * 0.12 + Math.random() * W * 0.76,
+      y: startY,
       vx: (Math.random() - 0.5) * 80,
-      vy: -(560 + Math.random() * 160),
-      targetY: 80 + Math.random() * 200,
+      vy: -Math.sqrt(2 * 240 * (startY - targetY)) * 1.08, // just enough to reach targetY
+      targetY,
       color: FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)]
     });
     tone(300, 900, 0.5, 'sine', 0.025);
@@ -475,12 +536,12 @@
         bike.vy = 360;
         bike.wobble = 1;
         shake = 12;
-        popup('Oops!', obs.x, '#ff5a4f');
+        popup(['Needs iteration…', 'Back to the backlog!', 'Usability issue!'][Math.floor(Math.random() * 3)], obs.x, '#ff5a4f');
         noise(0.3, 140, 0.8);
         tone(160, 60, 0.3, 'square', 0.06);
       } else if (bike.x - 55 * K > obs.x + core) {
         obs.passed = true;
-        popup(['Nice!', 'Woohoo!', 'Sweet!', 'Awesome!'][Math.floor(Math.random() * 4)], obs.x, '#ffd23f');
+        popup(['Pixel perfect!', 'User approved!', 'Shipped!', 'Zero friction!'][Math.floor(Math.random() * 4)], obs.x, '#ffd23f');
         tone(660, 0, 0.12, 'square', 0.05);
         tone(990, 0, 0.18, 'square', 0.05, 0.1);
       }
@@ -489,10 +550,10 @@
     // finish gate
     if (state === 'play' && gate && bike.x >= gate.x) {
       state = 'finishing';
-      stopX = cam.x + 560;
+      stopX = cam.x + Math.min(560, W * 0.6);
       const distance = Math.max(120, stopX - bike.x);
       decel = (bike.speed * bike.speed) / (2 * distance);
-      popup('FINISH!', gate.x, '#ffffff');
+      popup('Launched! 🚀', gate.x, '#ffffff');
       tone(523, 0, 0.15, 'square', 0.07);
       tone(659, 0, 0.15, 'square', 0.07, 0.15);
       tone(784, 0, 0.35, 'square', 0.07, 0.3);
@@ -533,6 +594,36 @@
       flags.replay = true;
       ui.replayBtn.classList.add('show');
     }
+    if (vt >= 6.8 && !flags.survey) {
+      flags.survey = true;
+      ui.survey.classList.add('show');
+    }
+  }
+
+  // ---------- End-of-ride survey ----------
+  const SURVEY_REPLIES = [
+    "Noted. Cake ships in the next release 🎂",
+    'Fair. More fireworks added to the backlog 🎆',
+    'Logged as a happy path ✅',
+    'Best score ever! Happy birthday, Prasad! 🎉'
+  ];
+  function answerSurvey(button) {
+    if (ui.survey.classList.contains('answered')) return;
+    const mood = Number(button.dataset.mood);
+    ui.survey.classList.add('answered');
+    button.classList.add('picked');
+    ui.surveyReply.textContent = SURVEY_REPLIES[mood];
+    tone(660, 0, 0.12, 'square', 0.05);
+    tone(880, 0, 0.2, 'square', 0.05, 0.1);
+    if (mood === 3) {
+      spawnConfetti(220);
+      for (let idx = 0; idx < 4; idx++) launchRocket();
+    }
+  }
+  function resetSurvey() {
+    ui.survey.classList.remove('show', 'answered');
+    ui.surveyReply.textContent = '';
+    for (const button of ui.surveyButtons) button.classList.remove('picked');
   }
 
   // ---------- Drawing: scenery ----------
@@ -559,18 +650,33 @@
     ctx.fill();
   }
 
+  // ---------- Fidelity: the world goes wireframe → greyscale mid-fi → colour, Research → Design → Ship ----------
+  const PAPER = '#f3f0e8';
+  const INK = '#2b2a30';
+  let wire = false; // while true, the scenery functions draw outlined wireframes on paper
+  function wireShape(dashed) {
+    ctx.fillStyle = PAPER;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    if (dashed) ctx.setLineDash([7, 6]);
+    ctx.stroke();
+    if (dashed) ctx.setLineDash([]);
+  }
+
   function drawClouds() {
     const off = cam.x * 0.04;
     for (let idx = 0; idx < 7; idx++) {
       const span = 1700;
       let x = ((idx * 260 + rnd(idx) * 200 - off) % span + span) % span - 200;
-      const y = 70 + rnd(idx + 9) * 170;
+      const y = 70 + rnd(idx + 9) * Math.max(170, GROUND - 450);
       const size = 70 + rnd(idx + 3) * 90;
       ctx.fillStyle = 'rgba(255, 200, 190, 0.28)';
       ctx.beginPath();
       ctx.ellipse(x, y, size, size * 0.22, 0, 0, Math.PI * 2);
       ctx.ellipse(x + size * 0.45, y - size * 0.08, size * 0.6, size * 0.2, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (wire) wireShape(true);
+      else ctx.fill();
     }
   }
 
@@ -584,6 +690,10 @@
     for (let sx = -40; sx <= W + 40; sx += 8) ctx.lineTo(sx, base - ridge(sx + off, seed, amp));
     ctx.lineTo(W + 40, H);
     ctx.closePath();
+    if (wire) {
+      wireShape();
+      return;
+    }
     const grad = ctx.createLinearGradient(0, base - amp, 0, base + 60);
     grad.addColorStop(0, top);
     grad.addColorStop(1, bottom);
@@ -592,6 +702,18 @@
   }
 
   function pine(x, base, h, color, lit) {
+    if (wire) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      line(x, base, x, base - h * 0.16);
+      for (let tier = 0; tier < 4; tier++) {
+        const ty = base - h * 0.12 - tier * h * 0.17;
+        const tw = h * 0.44 * (1 - tier * 0.2);
+        poly([x - tw / 2, ty, x, ty - h * 0.38, x + tw / 2, ty]);
+        wireShape();
+      }
+      return;
+    }
     ctx.fillStyle = '#2b2018';
     ctx.fillRect(x - h * 0.025, base - h * 0.16, h * 0.05, h * 0.16);
     for (let tier = 0; tier < 4; tier++) {
@@ -616,6 +738,10 @@
   }
 
   function drawGround() {
+    if (wire) {
+      drawWireGround();
+      return;
+    }
     // grassy verge behind the track
     const off = cam.x * 0.9;
     ctx.fillStyle = '#56722d';
@@ -654,18 +780,123 @@
     }
   }
 
+  function drawWireGround() {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    // verge bushes as bumps, then the track edges
+    const off = cam.x * 0.9;
+    for (let idx = Math.floor((off - 100) / 70); idx < Math.floor((off + W + 100) / 70); idx++) {
+      const sx = idx * 70 - off + rnd(idx) * 40;
+      const size = 14 + rnd(idx + 5) * 22;
+      ctx.beginPath();
+      ctx.ellipse(sx, GROUND - 30, size, size * 0.6, 0, Math.PI, 0);
+      ctx.stroke();
+    }
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(-40, GROUND - 30, W + 80, 60);
+    line(-40, GROUND - 30, W + 40, GROUND - 30);
+    line(-40, GROUND - 14, W + 40, GROUND - 14);
+    ctx.setLineDash([18, 14]);
+    ctx.lineDashOffset = cam.x;
+    ctx.lineWidth = 1.5;
+    line(-40, GROUND + 24, W + 40, GROUND + 24);
+    line(-40, GROUND + 60, W + 40, GROUND + 60);
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+  }
+
+  // Red-pen notes scribbled on the wireframe
+  const NOTES = ['TODO: add colour 🎨', 'mountains_v1', 'trees = placeholder', 'sky: gradient TBD', 'needs more delight?'];
+  function drawAnnotations() {
+    const factor = 0.3;
+    const spacing = 560;
+    const off = cam.x * factor;
+    const first = Math.floor((off - 300) / spacing);
+    ctx.fillStyle = '#d6336c';
+    ctx.strokeStyle = '#d6336c';
+    ctx.lineWidth = 2;
+    ctx.font = "400 26px 'Kaushan Script', cursive";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let idx = first; idx < first + Math.ceil((W + 600) / spacing) + 1; idx++) {
+      const sx = idx * spacing + 200 - off;
+      const sy = GROUND - 250 - rnd(idx + 70) * 110;
+      ctx.fillText(NOTES[((idx % NOTES.length) + NOTES.length) % NOTES.length], sx, sy);
+      // a hand-drawn arrow pointing at the scenery
+      ctx.beginPath();
+      ctx.moveTo(sx + 10, sy + 18);
+      ctx.quadraticCurveTo(sx + 40, sy + 40, sx + 30, sy + 70);
+      ctx.stroke();
+      line(sx + 30, sy + 70, sx + 22, sy + 60);
+      line(sx + 30, sy + 70, sx + 38, sy + 61);
+    }
+  }
+
+  // Overlay that turns the painted scenery back into a wireframe; `alpha` 1 = pure wireframe.
+  function drawWireLayer(alpha) {
+    ctx.save();
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(60, 110, 180, 0.16)';
+    ctx.lineWidth = 1;
+    const gridOff = (cam.x * 0.06) % 40;
+    for (let gx = -gridOff; gx < W; gx += 40) line(gx, 0, gx, H);
+    for (let gy = 0; gy < H; gy += 40) line(0, gy, W, gy);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    wire = true;
+    // the sun as an image placeholder: a box with a cross
+    const sunX = W * 0.8;
+    const sunY = GROUND - 175;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sunX - 34, sunY - 34, 68, 68);
+    line(sunX - 34, sunY - 34, sunX + 34, sunY + 34);
+    line(sunX + 34, sunY - 34, sunX - 34, sunY + 34);
+    drawClouds();
+    drawRange(0.06, GROUND - 150, 170, 1.3);
+    drawRange(0.15, GROUND - 95, 120, 4.1);
+    drawRange(0.3, GROUND - 40, 60, 7.7);
+    treeLayer(0.4, 46, GROUND - 36, 60, 50, '', '', 11, 0.15);
+    treeLayer(0.65, 150, GROUND - 26, 120, 90, '', '', 23, 0.4);
+    drawBillboards();
+    drawGround();
+    drawAnnotations();
+    wire = false;
+    ctx.restore();
+  }
+
+  // Pulls the colour out of everything drawn so far; `amount` 1 = full greyscale.
+  function desaturate(amount) {
+    ctx.save();
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.globalAlpha = amount;
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
   function drawRock(x, base, w, h, seed) {
-    const grad = ctx.createLinearGradient(x - w / 2, base - h, x + w / 2, base);
-    grad.addColorStop(0, '#a49b97');
-    grad.addColorStop(0.55, '#7a716f');
-    grad.addColorStop(1, '#4b4442');
-    ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(x - w / 2, base);
     ctx.quadraticCurveTo(x - w * 0.55, base - h * 0.7, x - w * 0.15 + rnd(seed) * 8, base - h);
     ctx.quadraticCurveTo(x + w * 0.3, base - h * 1.05, x + w * 0.5, base - h * 0.4);
     ctx.lineTo(x + w / 2, base);
     ctx.closePath();
+    if (wire) {
+      wireShape();
+      return;
+    }
+    const grad = ctx.createLinearGradient(x - w / 2, base - h, x + w / 2, base);
+    grad.addColorStop(0, '#a49b97');
+    grad.addColorStop(0.55, '#7a716f');
+    grad.addColorStop(1, '#4b4442');
+    ctx.fillStyle = grad;
     ctx.fill();
     ctx.fillStyle = 'rgba(255, 240, 220, 0.25)';
     ctx.beginPath();
@@ -681,6 +912,7 @@
     const sx = obs.x - cam.x;
     if (sx < -200 || sx > W + 200) return;
     const base = GROUND + 2;
+    if (obs.tag) drawTag(sx - obs.w * 0.15, base - obs.h - 8, obs.tag, obs.hit);
     if (obs.type === 'mound') {
       const grad = ctx.createLinearGradient(0, base - obs.h * 1.2, 0, base);
       grad.addColorStop(0, '#d9995a');
@@ -732,6 +964,153 @@
       line(sx - obs.w * 0.35, top + obs.h * 0.35, sx + obs.w * 0.2, top + obs.h * 0.35);
       line(sx - obs.w * 0.2, top + obs.h * 0.7, sx + obs.w * 0.35, top + obs.h * 0.7);
     }
+    if (obs.decor) drawDecor(obs, sx, base);
+  }
+
+  // A small staked sign that names the obstacle; it tilts over once the rider crashes into it.
+  function drawTag(x, bottom, lines, knocked) {
+    ctx.save();
+    ctx.translate(x, bottom + 30);
+    if (knocked) ctx.rotate(-0.5);
+    ctx.fillStyle = '#6b4a2b';
+    ctx.fillRect(-2, -72, 4, 72);
+    ctx.font = '800 13px Poppins, sans-serif';
+    const width = Math.max(...lines.map((text) => ctx.measureText(text).width)) + 18;
+    const height = lines.length * 15 + 10;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(-width / 2 + 3, -72 - height + 3, width, height);
+    ctx.fillStyle = '#fffdf5';
+    ctx.fillRect(-width / 2, -72 - height, width, height);
+    ctx.fillStyle = '#e12a2a';
+    ctx.fillRect(-width / 2, -72 - height, width, 4);
+    ctx.fillStyle = '#1d1a24';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((text, idx) => ctx.fillText(text, 0, -72 - height + 13 + idx * 15));
+    ctx.restore();
+  }
+
+  function drawDecor(obs, sx, base) {
+    const top = base - obs.h;
+    if (obs.decor === '404') {
+      ctx.save();
+      ctx.translate(sx - 4, top + obs.h * 0.52);
+      ctx.rotate(-0.08);
+      ctx.font = '800 20px Poppins, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.fillText('404', 0, 0);
+      ctx.restore();
+    } else if (obs.decor === 'notes') {
+      const colors = ['#ffe066', '#ff8fc7', '#7fd3ff', '#9cf29c'];
+      for (let idx = 0; idx < 4; idx++) {
+        ctx.save();
+        ctx.translate(sx - obs.w * 0.38 + idx * obs.w * 0.24, top + 2 + (idx % 2) * 4);
+        ctx.rotate((rnd(idx + obs.x) - 0.5) * 0.5);
+        ctx.fillStyle = colors[idx];
+        ctx.fillRect(-9, -9, 18, 18);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(-6, -3, 12, 1.5);
+        ctx.fillRect(-6, 2, 9, 1.5);
+        ctx.restore();
+      }
+    } else if (obs.decor === 'bug') {
+      // a cartoon bug sitting on the boulder
+      const bx = sx - 4;
+      const by = top + 6;
+      ctx.strokeStyle = '#141014';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        for (let leg = 0; leg < 3; leg++) line(bx + side * 8, by - 2 + leg * 5, bx + side * 15, by + 1 + leg * 6);
+        line(bx + side * 3, by - 14, bx + side * 7, by - 22);
+      }
+      ctx.fillStyle = '#e12a2a';
+      ctx.beginPath();
+      ctx.ellipse(bx, by, 11, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#141014';
+      circle(bx, by - 13, 6);
+      ctx.fill();
+      ctx.fillRect(bx - 0.75, by - 11, 1.5, 24);
+      for (const [dx, dy] of [[-5, -3], [5, -3], [-5, 5], [5, 5]]) {
+        circle(bx + dx, by + dy, 2.4);
+        ctx.fill();
+      }
+    }
+  }
+
+  // ---------- Roadside UX billboards ----------
+  const BILLBOARDS = [
+    { text: ['USERS', 'FIRST'], icon: '❤️' },
+    { text: ['TEST IT WITH', 'REAL PEOPLE'], icon: '🔍' },
+    { text: ['LESS,', 'BUT BETTER'], icon: '✏️' },
+    { text: ['IS IT', 'ACCESSIBLE?'], icon: '♿' },
+    { text: ['SHIP', 'IT!'], icon: '🚀' },
+    { text: ['DELIGHT', 'IN DETAILS'], icon: '✨' }
+  ];
+  function drawBillboards() {
+    const factor = 0.8;
+    const spacing = 760;
+    const off = cam.x * factor;
+    const first = Math.floor((off - 400) / spacing);
+    for (let idx = first; idx < first + Math.ceil((W + 800) / spacing) + 1; idx++) {
+      if (idx < 1) continue; // keep the start of the ride clear
+      const board = BILLBOARDS[idx % BILLBOARDS.length];
+      const sx = idx * spacing + 260 - off;
+      const bw = 230;
+      const bh = 96;
+      const postTop = GROUND - 40 - 60;
+      if (wire) {
+        // wireframe billboard: outlined board, image placeholder, copy in plain ink
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx - bw * 0.3, postTop, 7, 64);
+        ctx.strokeRect(sx + bw * 0.3 - 7, postTop, 7, 64);
+        ctx.beginPath();
+        ctx.rect(sx - bw / 2, postTop - bh, bw, bh);
+        wireShape();
+        const px = sx - bw / 2 + 12;
+        const py = postTop - bh / 2 - 20;
+        ctx.strokeRect(px, py, 40, 40);
+        line(px, py, px + 40, py + 40);
+        line(px + 40, py, px, py + 40);
+        ctx.fillStyle = INK;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.font = '700 21px Poppins, sans-serif';
+        board.text.forEach((text, row) => ctx.fillText(text, sx + 22, postTop - bh / 2 - 12 + row * 26));
+        continue;
+      }
+      // posts
+      ctx.fillStyle = '#4a3422';
+      ctx.fillRect(sx - bw * 0.3, postTop, 7, 64);
+      ctx.fillRect(sx + bw * 0.3 - 7, postTop, 7, 64);
+      // board
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(sx - bw / 2 + 4, postTop - bh + 4, bw, bh);
+      ctx.fillStyle = '#fffaf0';
+      ctx.fillRect(sx - bw / 2, postTop - bh, bw, bh);
+      ctx.strokeStyle = '#2a2433';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(sx - bw / 2, postTop - bh, bw, bh);
+      // sticky note in the corner
+      ctx.save();
+      ctx.translate(sx + bw / 2 - 14, postTop - bh + 12);
+      ctx.rotate(0.2);
+      ctx.fillStyle = ['#ffe066', '#ff8fc7', '#7fd3ff'][idx % 3];
+      ctx.fillRect(-12, -12, 24, 24);
+      ctx.restore();
+      // icon + slogan
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.font = '30px sans-serif';
+      ctx.fillText(board.icon, sx - bw / 2 + 32, postTop - bh / 2);
+      ctx.fillStyle = '#1d1a24';
+      ctx.font = '800 21px Poppins, sans-serif';
+      board.text.forEach((text, line) => ctx.fillText(text, sx + 22, postTop - bh / 2 - 12 + line * 26));
+    }
   }
 
   function drawGate() {
@@ -778,7 +1157,7 @@
     ctx.font = 'italic 800 36px Poppins, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('FINISH', sx, base - tall + 22);
+    ctx.fillText('LAUNCHED!', sx, base - tall + 22);
 
     // finish line across the track
     for (let row = 0; row < 5; row++) {
@@ -798,6 +1177,7 @@
       const sx = idx * spacing + rnd(idx + 41) * 200 - off;
       const size = 70 + rnd(idx + 42) * 60;
       drawRock(sx, H + 24, size * 1.3, size, idx);
+      if (wire) continue;
       ctx.fillStyle = '#6a8a35';
       for (let blade = 0; blade < 5; blade++) {
         const bx = sx + size * 0.6 + blade * 7;
@@ -846,10 +1226,11 @@
     if (appear <= 0) return;
     const swap = ease(span(vt, 2.6, 3.1));
     const drift = 1 + 0.06 * ease(span(vt, 0.6, 8));
-    const standScale = (CLOSEUP_HEIGHT / SPRITES.stand.h) * drift * (0.9 + 0.1 * appear);
-    const cheerScale = (CLOSEUP_HEIGHT / SPRITES.cheer.h) * drift * (0.94 + 0.06 * swap);
-    drawSprite('stand', 370, H + 6, standScale, appear * (1 - swap));
-    drawSprite('cheer', 370, H + 6, cheerScale, swap);
+    const { cx, height } = closeupLayout();
+    const standScale = (height / SPRITES.stand.h) * drift * (0.9 + 0.1 * appear);
+    const cheerScale = (height / SPRITES.cheer.h) * drift * (0.94 + 0.06 * swap);
+    drawSprite('stand', cx, H + 6, standScale, appear * (1 - swap));
+    drawSprite('cheer', cx, H + 6, cheerScale, swap);
   }
 
   // ---------- Drawing: effects ----------
@@ -939,7 +1320,7 @@
       if (t > 0) {
         const focus = { x: bike.x - cam.x, y: GROUND - 90 };
         const zoom = 1 + 0.8 * t;
-        ctx.translate(lerp(focus.x, 380, t), lerp(focus.y, 470, t));
+        ctx.translate(lerp(focus.x, closeupLayout().cx, t), lerp(focus.y, H - 250, t));
         ctx.scale(zoom, zoom);
         ctx.translate(-focus.x, -focus.y);
       }
@@ -951,7 +1332,13 @@
     drawRange(0.3, GROUND - 40, 60, 7.7, '#3c4f4e', '#2f3f37');
     treeLayer(0.4, 46, GROUND - 36, 60, 50, '#24392f', '#2f4a36', 11, 0.15);
     treeLayer(0.65, 150, GROUND - 26, 120, 90, '#2b5232', '#4a7a3a', 23, 0.4);
+    drawBillboards();
     drawGround();
+
+    // the scenery's design fidelity follows the ride; rider, obstacles and gate stay in colour
+    const fid = fidelity();
+    if (fid.desat > 0) desaturate(fid.desat);
+    if (fid.wire > 0) drawWireLayer(fid.wire);
 
     if (state !== 'title') {
       drawGate();
@@ -962,6 +1349,14 @@
       drawPopups();
     }
     drawForeground();
+    if (fid.wire > 0) {
+      ctx.save();
+      ctx.globalAlpha = fid.wire;
+      wire = true;
+      drawForeground();
+      wire = false;
+      ctx.restore();
+    }
     ctx.restore();
 
     drawCloseups();
@@ -970,16 +1365,46 @@
     drawVignette();
   }
 
+  // 0 at the start line, 0.7 when the finish gate appears, 1 at the gate
+  function rideProgress() {
+    if (state === 'title' || state === 'victory') return 1;
+    if (gate) return 0.7 + 0.3 * clamp((bike.x - gate.spawnBikeX) / (gate.x - gate.spawnBikeX), 0, 1);
+    return Math.min(playTime / GATE_AT, 1) * 0.7;
+  }
+  // Research = wireframe, Design = it fills in and goes greyscale → colour, Ship = full colour
+  function fidelity() {
+    if (state === 'title' || state === 'victory') return { wire: 0, desat: 0 };
+    const progress = rideProgress();
+    return {
+      wire: 1 - ease(span(progress, 0.18, 0.45)),
+      desat: 1 - ease(span(progress, 0.45, 0.85))
+    };
+  }
+
+  const PHASES = [
+    { until: 0.3, text: '✏️ Research · Wireframes' },
+    { until: 0.7, text: '🎨 Design · Mid-fi → Hi-fi' },
+    { until: Infinity, text: '🚀 Ship · Polished' }
+  ];
+  let phaseIdx = -1;
   function updateHud() {
     if (state === 'title') return;
     const secs = Math.floor(playTime);
     ui.timer.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
-    let progress = Math.min(playTime / GATE_AT, 1) * 0.7;
-    if (gate) {
-      progress = 0.7 + 0.3 * clamp((bike.x - gate.spawnBikeX) / (gate.x - gate.spawnBikeX), 0, 1);
-    }
+    const progress = rideProgress();
     ui.progBike.style.left = `${progress * 100}%`;
     ui.progFill.style.width = `${progress * 100}%`;
+
+    const idx = PHASES.findIndex((phase) => progress < phase.until);
+    if (idx !== phaseIdx && state !== 'victory') {
+      phaseIdx = idx;
+      ui.phase.textContent = PHASES[idx].text;
+      ui.phase.classList.remove('pop');
+      void ui.phase.offsetWidth; // restart the pop animation
+      ui.phase.classList.add('pop');
+      ui.stageLabels.forEach((label, labelIdx) => label.classList.toggle('active', labelIdx === idx));
+      if (idx > 0) tone(520 + idx * 140, 0, 0.18, 'triangle', 0.06);
+    }
   }
 
   // ---------- Loop ----------
@@ -987,27 +1412,95 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (!paused) update(dt);
+    if (!paused && !helpOpen) update(dt);
     render();
     updateHud();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
+  // ---------- How to play ----------
+  let helpOpen = false;
+  let startAfterHelp = false;
+  function helpSeen() {
+    try {
+      return localStorage.getItem('bikerHelpSeen') === '1';
+    } catch (err) {
+      return true; // storage blocked: don't force the panel every time
+    }
+  }
+  function openHelp(startAfter) {
+    helpOpen = true;
+    startAfterHelp = startAfter;
+    ui.helpCloseBtn.textContent = startAfter ? "Let's ride!" : 'Got it!';
+    ui.help.classList.add('show');
+    if (audio.ctx) audio.ctx.suspend();
+    try {
+      localStorage.setItem('bikerHelpSeen', '1');
+    } catch (err) {
+      // private mode: fine, the panel just shows again next time
+    }
+    ui.helpCloseBtn.focus({ preventScroll: true });
+  }
+  function closeHelp() {
+    if (!helpOpen) return;
+    helpOpen = false;
+    ui.help.classList.remove('show');
+    ui.helpCloseBtn.blur();
+    if (startAfterHelp) {
+      startAfterHelp = false;
+      startGame();
+    } else if (audio.ctx && !paused) {
+      audio.ctx.resume();
+    }
+  }
+  function requestStart() {
+    if (state !== 'title') return;
+    if (!helpSeen()) openHelp(true);
+    else startGame();
+  }
+
+  // ---------- Full screen (Android / desktop; iPhone Safari has no API for it) ----------
+  const fsTarget = document.documentElement;
+  const canFullscreen = Boolean(fsTarget.requestFullscreen || fsTarget.webkitRequestFullscreen);
+  root.classList.toggle('no-fs', !canFullscreen);
+  function toggleFullscreen() {
+    const active = document.fullscreenElement || document.webkitFullscreenElement;
+    if (active) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      return;
+    }
+    const request = fsTarget.requestFullscreen || fsTarget.webkitRequestFullscreen;
+    Promise.resolve(request.call(fsTarget))
+      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+      .catch(() => {});
+  }
+
   // ---------- Input ----------
   function press() {
-    if (paused) return;
-    if (state === 'title') startGame();
+    if (paused || helpOpen) return;
+    if (state === 'title') requestStart();
     else jump();
   }
   window.addEventListener('keydown', (event) => {
+    // only a real game key switches to keyboard wording (not volume keys and the like)
+    if (['Space', 'ArrowUp', 'KeyW'].includes(event.code)) root.classList.remove('touch');
+    if (helpOpen) {
+      if (['Escape', 'Enter', 'Space', 'KeyH'].includes(event.code)) {
+        event.preventDefault();
+        closeHelp();
+      }
+      return;
+    }
     if (event.code === 'Space' || event.code === 'ArrowUp' || event.code === 'KeyW') {
       event.preventDefault();
       if (event.repeat) return;
       press();
     } else if (event.code === 'Enter' && state === 'title') {
       event.preventDefault();
-      startGame();
+      requestStart();
+    } else if (event.code === 'KeyH' || event.key === '?') {
+      openHelp(false);
     } else if (event.code === 'KeyP' || event.code === 'Escape') {
       setPaused(!paused);
     } else if (event.code === 'KeyM') {
@@ -1015,9 +1508,23 @@
     }
   });
   stage.addEventListener('pointerdown', (event) => {
-    if (event.target.closest('button')) return;
+    if (event.pointerType === 'touch') root.classList.add('touch');
+    if (event.target.closest('button, .help-panel')) return;
+    if (event.pointerType === 'touch') event.preventDefault(); // no ghost clicks or zoom
     if (state === 'title') return; // title starts from the PLAY button
     press();
+  });
+  // pointerdown (not click) so the jump fires the instant the thumb lands
+  ui.jumpBtn.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    ui.jumpBtn.classList.add('pressed');
+    press();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) =>
+    ui.jumpBtn.addEventListener(type, () => ui.jumpBtn.classList.remove('pressed'))
+  );
+  ui.help.addEventListener('click', (event) => {
+    if (event.target === ui.help) closeHelp(); // tap outside the panel
   });
 
   function toggleMute() {
@@ -1028,8 +1535,19 @@
 
   ui.playBtn.addEventListener('click', (event) => {
     event.currentTarget.blur();
-    if (state === 'title') startGame();
+    requestStart();
   });
+  ui.titleHelpBtn.addEventListener('click', () => openHelp(false));
+  ui.helpBtn.addEventListener('click', (event) => {
+    event.currentTarget.blur();
+    openHelp(false);
+  });
+  ui.helpCloseBtn.addEventListener('click', closeHelp);
+  ui.surveyButtons.forEach((button) => button.addEventListener('click', () => answerSurvey(button)));
+  ui.fsButtons.forEach((button) => button.addEventListener('click', (event) => {
+    event.currentTarget.blur();
+    toggleFullscreen();
+  }));
   ui.replayBtn.addEventListener('click', (event) => {
     event.currentTarget.blur();
     startGame();
