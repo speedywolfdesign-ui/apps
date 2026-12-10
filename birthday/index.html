@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Biker Challenge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Poppins:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <!-- Title screen -->
+    <section id="title" class="screen show">
+      <div id="hero" aria-hidden="true"></div>
+      <div class="title-col">
+        <svg class="peaks" viewBox="0 0 120 44" aria-hidden="true">
+          <path d="M0 44 L34 8 L48 22 L64 2 L92 30 L102 20 L120 44 Z" fill="#fff"/>
+          <path d="M28 15 L34 8 L40 15 L36 13 L33 17 Z M58 9 L64 2 L70 10 L66 8 L62 12 Z" fill="#c9d3e6"/>
+        </svg>
+        <h1 class="logo">
+          <span class="w1">Biker</span>
+          <span class="w2">Challenge</span>
+        </h1>
+        <svg class="swoosh" viewBox="0 0 400 24" aria-hidden="true">
+          <path d="M6 18 C120 6 260 2 394 8 C300 10 160 16 30 22 Z" fill="#e12a2a"/>
+        </svg>
+        <p class="sub">A Birthday Ride for Prasad</p>
+        <div class="howto">
+          <div>Press <kbd>SPACE</kbd> to Jump</div>
+          <svg viewBox="0 0 140 46" aria-hidden="true">
+            <path d="M70 40 Q105 14 136 40 Z" fill="#e8e8ee"/>
+            <g stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none">
+              <path d="M8 22 H30 M4 30 H26 M12 14 H28"/>
+              <circle cx="46" cy="30" r="9"/><circle cx="76" cy="30" r="9"/>
+              <path d="M46 30 L58 18 L72 18 L76 30 M58 18 L62 10 L70 12"/>
+            </g>
+          </svg>
+        </div>
+        <button id="playBtn" class="btn-yellow" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 L20 12 L7 20 Z" fill="currentColor"/></svg>
+          PLAY
+        </button>
+        <p class="tiny">Tap the screen to jump on a phone</p>
+      </div>
+    </section>
+
+    <!-- In-game HUD -->
+    <section id="hud">
+      <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      </button>
+      <button id="muteBtn" class="icon-btn" type="button" aria-label="Mute sound">
+        <svg viewBox="0 0 24 24"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z"/><path class="waves" d="M16 9 Q18 12 16 15 M18.5 7 Q22 12 18.5 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="cross" d="M16 9 L22 15 M22 9 L16 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="timer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 13.5 V9.5 M10 3 H14 M18 6.5 L19.5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <span id="timer">00:00</span>
+      </div>
+      <div class="progress" aria-hidden="true">
+        <div class="track"><div id="progFill"></div><i class="dot" style="left:0"></i><i class="dot" style="left:50%"></i><i class="dot" style="left:100%"></i></div>
+        <svg id="progBike" viewBox="0 0 40 24"><g fill="#fff"><circle cx="9" cy="17" r="6"/><circle cx="31" cy="17" r="6"/><path d="M9 17 L17 9 L27 9 L31 17 Z"/><circle cx="19" cy="5" r="3.4"/></g><g fill="#111"><circle cx="9" cy="17" r="3"/><circle cx="31" cy="17" r="3"/></g></svg>
+        <svg class="flag" viewBox="0 0 24 28"><rect x="2" y="2" width="2.4" height="25" fill="#fff"/><g><rect x="4.4" y="2" width="18" height="12" fill="#fff"/><rect x="4.4" y="2" width="4.5" height="4" fill="#111"/><rect x="13.4" y="2" width="4.5" height="4" fill="#111"/><rect x="8.9" y="6" width="4.5" height="4" fill="#111"/><rect x="17.9" y="6" width="4.5" height="4" fill="#111"/><rect x="4.4" y="10" width="4.5" height="4" fill="#111"/><rect x="13.4" y="10" width="4.5" height="4" fill="#111"/></g></svg>
+      </div>
+    </section>
+
+    <div id="count" aria-live="polite"></div>
+    <div id="hint">Press <kbd>SPACE</kbd> or tap to jump</div>
+
+    <!-- Pause -->
+    <section id="pauseScreen" class="screen">
+      <div class="panel">
+        <h2>Paused</h2>
+        <button id="resumeBtn" class="btn-yellow" type="button">Resume</button>
+      </div>
+    </section>
+
+    <!-- Victory -->
+    <section id="bday" aria-live="polite">
+      <svg class="peaks" viewBox="0 0 120 44" aria-hidden="true">
+        <path d="M0 44 L34 8 L48 22 L64 2 L92 30 L102 20 L120 44 Z" fill="#fff"/>
+      </svg>
+      <div class="l1" data-split>Happy Birthday</div>
+      <div class="l2" data-split>Prasad</div>
+      <svg class="swoosh" viewBox="0 0 400 24" aria-hidden="true">
+        <path d="M6 18 C120 6 260 2 394 8 C300 10 160 16 30 22 Z" fill="#e12a2a"/>
+      </svg>
+    </section>
+
+    <button id="replayBtn" class="btn-yellow" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 V2 L7 6 L12 10 V7 A5 5 0 1 1 7 12 H5 A7 7 0 1 0 12 5 Z" fill="currentColor"/></svg>
+      Ride again
+    </button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
