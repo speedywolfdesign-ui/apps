@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>AR RC - Small Car + Follow Cam</title>
+<title>AR RC - TINY CAR</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{overflow:hidden;background:#000;font-family:Arial;height:100vh}
@@ -17,49 +17,52 @@ body{overflow:hidden;background:#000;font-family:Arial;height:100vh}
 .label{position:absolute;bottom:-24px;left:0;width:100%;text-align:center;color:#fff;font-size:12px;font-weight:bold;text-shadow:0 1px 4px #000}
 #startBtn{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:30;padding:16px 30px;background:#22c55e;color:white;border:none;border-radius:30px;font-size:16px;font-weight:bold}
 #tapHint{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);color:#fff;background:rgba(0,0,0,0.6);padding:10px 18px;border-radius:20px;font-size:14px;z-index:10;display:none;text-align:center}
-#resetBtn{position:fixed;top:12px;right:12px;z-index:20;padding:8px 14px;background:#fff;border:none;border-radius:20px;font-weight:bold}
+#sizeBar{position:fixed;bottom:175px;left:50%;transform:translateX(-50%);z-index:20;background:rgba(0,0,0,0.6);padding:8px 12px;border-radius:20px;color:#fff;font-size:12px}
+#sizeBar input{width:150px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
 <video id="cam" autoplay playsinline muted></video>
 <canvas id="scene"></canvas>
-<div class="hud"><b>AR RC - SMALL CAR</b><br>Speed: <span id="spd">0</span> | Steer: <span id="str">0</span><br>Move phone to look around</div>
-<button id="resetBtn" onclick="resetCar()">↺ RESET</button>
-<div id="tapHint">👆 TAP TO PLACE CAR<br>Then move phone to see it</div>
+<div class="hud"><b>AR RC - TINY CAR</b><br>Speed: <span id="spd">0</span> | Steer: <span id="str">0</span><br>Use slider if still big</div>
+<div id="tapHint">👆 TAP TO PLACE TINY CAR</div>
+<div id="sizeBar">Car Size: <input type="range" id="sizeSlider" min="0.3" max="2" step="0.1" value="1"> <span id="sizeVal">1.0x</span></div>
 <div class="joy" id="joyL"><div class="knob" id="knobL"></div><div class="label">◀ STEER ▶</div></div>
 <div class="joy" id="joyR"><div class="knob" id="knobR"></div><div class="label">▲ THROTTLE ▼</div></div>
 <button id="startBtn" onclick="startAR()">TAP TO START AR</button>
 
 <script>
-let placed=false, gyroX=0, gyroY=0;
+let placed=false, gyroX=0, gyroY=0, carScale=1;
 function startAR(){
   document.getElementById('startBtn').style.display='none';
   document.getElementById('tapHint').style.display='block';
   if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
     navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false})
-    .then(s=>{document.getElementById('cam').srcObject=s;})
-    .catch(e=>{});
+    .then(s=>{document.getElementById('cam').srcObject=s;}).catch(e=>{});
   }
-  // Gyro - move phone to look around car
   window.addEventListener('deviceorientation', (e)=>{
-    if(e.beta!=null) gyroX=(e.beta-45)*0.02; // tilt forward/back
-    if(e.gamma!=null) gyroY=e.gamma*0.02; // tilt left/right
+    if(e.beta!=null) gyroX=(e.beta-45)*0.02;
+    if(e.gamma!=null) gyroY=e.gamma*0.02;
   });
   document.body.addEventListener('click', (e)=>{
-    if(e.target.closest('.joy') || e.target.id==='startBtn' || e.target.id==='resetBtn') return;
+    if(e.target.closest('.joy') || e.target.id==='startBtn' || e.target.closest('#sizeBar')) return;
     placed=true;
     document.getElementById('tapHint').style.display='none';
     carGroup.visible=true;
   });
+  // Size slider - you control size live!
+  document.getElementById('sizeSlider').addEventListener('input', (e)=>{
+    carScale=parseFloat(e.target.value);
+    document.getElementById('sizeVal').innerText=carScale.toFixed(1)+'x';
+    carGroup.scale.set(carScale,carScale,carScale);
+  });
 }
-function resetCar(){ px=0; pz=0; ang=0; }
 
-// THREE - Camera FAR + Wide FOV so car stays small
+// THREE - Camera FAR AWAY
 let scene=new THREE.Scene();
-let camera=new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 100);
-camera.position.set(0, 4.5, 6.5);
+let camera=new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(0, 4, 7);
 let renderer=new THREE.WebGLRenderer({canvas:document.getElementById('scene'), alpha:true, antialias:true});
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled=true;
@@ -67,8 +70,8 @@ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.7));
-let sun=new THREE.DirectionalLight(0xffffff, 1.3);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.8));
+let sun=new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(4,8,4); sun.castShadow=true;
 sun.shadow.mapSize.width=2048; sun.shadow.mapSize.height=2048;
 sun.shadow.camera.left=-6; sun.shadow.camera.right=6; sun.shadow.camera.top=6; sun.shadow.camera.bottom=-6;
@@ -81,23 +84,46 @@ ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
 let grid=new THREE.GridHelper(12,12,0x22c55e,0x666666);
 grid.position.y=-0.01; grid.material.transparent=true; grid.material.opacity=0.2; scene.add(grid);
 
+// *** TINY RC CAR - Built from boxes, NOT the big Buggy model ***
+// Total size: 0.6 x 0.35 units = ~10cm on screen, NOT 60cm
 let carGroup=new THREE.Group();
 carGroup.visible=false;
 scene.add(carGroup);
-let loader=new THREE.GLTFLoader();
-loader.load('https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/Buggy/glTF-Binary/Buggy.glb',
-function(gltf){
-  let m=gltf.scene;
-  m.scale.set(0.15,0.15,0.15); // *** FIXED: 0.35 -> 0.15 VERY SMALL ***
-  m.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } });
-  carGroup.add(m);
-}, undefined, function(){
-  let body=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.15,0.35), new THREE.MeshStandardMaterial({color:0x22c55e}));
-  body.position.y=0.2; body.castShadow=true; carGroup.add(body);
-  let cab=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.15,0.25), new THREE.MeshStandardMaterial({color:0x14532d}));
-  cab.position.y=0.32; cab.castShadow=true; carGroup.add(cab);
+
+let greenMat=new THREE.MeshStandardMaterial({color:0x22c55e, roughness:0.35, metalness:0.1});
+let darkMat=new THREE.MeshStandardMaterial({color:0x14532d, roughness:0.3});
+let blackMat=new THREE.MeshStandardMaterial({color:0x111111, roughness:0.8});
+let orangeMat=new THREE.MeshStandardMaterial({color:0xf97316, roughness:0.6});
+
+// Chassis - 0.6 long, 0.12 thick - TINY
+let chassis=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.12,0.35), greenMat);
+chassis.position.y=0.15; chassis.castShadow=true; chassis.receiveShadow=true; carGroup.add(chassis);
+// Cabin
+let cabin=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.12,0.25), darkMat);
+cabin.position.y=0.27; cabin.castShadow=true; carGroup.add(cabin);
+// Spoiler
+let spoiler=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.03,0.3), blackMat);
+spoiler.position.set(-0.28,0.32,0); spoiler.castShadow=true; carGroup.add(spoiler);
+let spoilerPost=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.08,0.04), blackMat);
+spoilerPost.position.set(-0.28,0.26,0); carGroup.add(spoilerPost);
+// Headlights
+let lightMat=new THREE.MeshStandardMaterial({color:0xffffaa, emissive:0xffffaa, emissiveIntensity:0.8});
+let hl1=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.04,0.06), lightMat);
+hl1.position.set(0.31,0.16,0.09); carGroup.add(hl1);
+let hl2=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.04,0.06), lightMat);
+hl2.position.set(0.31,0.16,-0.09); carGroup.add(hl2);
+// Wheels - TINY 0.14 diameter
+let wheelGeo=new THREE.CylinderGeometry(0.07,0.07,0.06,20);
+let hubGeo=new THREE.CylinderGeometry(0.03,0.03,0.07,12);
+let hubMat=new THREE.MeshStandardMaterial({color:0xcccccc, metalness:0.6, roughness:0.3});
+[[-0.2,0.21],[0.2,0.21],[-0.2,-0.21],[0.2,-0.21]].forEach(p=>{
+  let w=new THREE.Mesh(wheelGeo, blackMat);
+  w.rotation.x=Math.PI/2; w.position.set(p[0],0.07,p[1]); w.castShadow=true; carGroup.add(w);
+  let h=new THREE.Mesh(hubGeo, hubMat);
+  h.rotation.x=Math.PI/2; h.position.set(p[0],0.07,p[1]); carGroup.add(h);
 });
 
+// JOYSTICKS
 let steer=0, throttle=0;
 function setupJoy(joyId, knobId, onMove){
   let joy=document.getElementById(joyId), knob=document.getElementById(knobId), tid=null;
@@ -119,18 +145,16 @@ let ang=0, px=0, pz=0;
 function animate(){
   requestAnimationFrame(animate);
   if(placed){
-    ang+=steer*throttle*0.03; // slower turn
-    px+=Math.sin(ang)*throttle*0.02; // slower speed
-    pz+=Math.cos(ang)*throttle*0.02;
-    px=Math.max(-1.2,Math.min(1.2,px)); // smaller area, stays in view
-    pz=Math.max(-1.2,Math.min(1.2,pz));
+    ang+=steer*throttle*0.03;
+    px+=Math.sin(ang)*throttle*0.015;
+    pz+=Math.cos(ang)*throttle*0.015;
+    px=Math.max(-1.2,Math.min(1.2,px)); pz=Math.max(-1.2,Math.min(1.2,pz));
     carGroup.position.set(px,0,pz);
     carGroup.rotation.y=ang;
-    // *** FOLLOW CAMERA: Camera follows car, car never leaves screen ***
-    // Gyro lets you move phone to look around
-    let camX = px + Math.sin(gyroY)*1.5;
-    let camZ = pz + 3.5 + Math.cos(gyroX)*1.0;
-    let camY = 2.8 + gyroX*2;
+    // Follow camera - car always in center, move phone to look around
+    let camX = px + Math.sin(gyroY)*1.2;
+    let camZ = pz + 2.5 + Math.cos(gyroX)*0.8;
+    let camY = 1.8 + gyroX*1.5;
     camera.position.set(camX, camY, camZ);
     camera.lookAt(px, 0, pz);
   }
