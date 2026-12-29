@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Career Guardian - Class 10</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
+body{background:#f1f5ff;color:#111}
+header{background:#4f46e5;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
+header b{font-size:19px} header span{font-size:12px;opacity:.9}
+.lang button{background:rgba(255,255,255,.2);color:#fff;border:1px solid #fff;padding:6px 9px;border-radius:20px;margin-left:4px;cursor:pointer;font-size:12px}
+.lang button.active{background:#fff;color:#4f46e5;font-weight:800}
+.wrap{max-width:480px;margin:0 auto;padding:14px;padding-bottom:90px}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.card h2{font-size:18px;margin-bottom:6px}.card p{font-size:14px;color:#555;line-height:1.5}
+.badge{display:inline-block;background:#eef2ff;color:#4f46e5;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;margin:4px 4px 0 0}
+.btn{width:100%;background:#4f46e5;color:#fff;border:none;padding:14px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;margin-top:10px}
+.btn2{background:#fff;color:#4f46e5;border:2px solid #4f46e5}
+.btn-green{background:#16a34a}.btn-orange{background:#ea580c}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;padding:11px;border-radius:12px;border:1px solid #ddd;background:#fff;cursor:pointer;font-weight:700}
+.tabs button.active{background:#111;color:#fff}
+.opt{display:block;width:100%;text-align:left;background:#f8fafc;border:2px solid #e2e8f0;padding:12px;border-radius:12px;margin-top:8px;cursor:pointer;font-size:14px}
+.opt:hover,.opt.sel{border-color:#4f46e5;background:#eef2ff}
+.progress{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;background:#4f46e5;width:0%;transition:.3s}
+.road{border-left:3px solid #4f46e5;padding-left:12px;margin:12px 0}
+.road b{font-size:15px}.road span{font-size:13px;color:#555;display:block}
+.chatbox{height:200px;overflow:auto;background:#f8fafc;border-radius:12px;padding:10px;font-size:13px}
+.msg{background:#fff;padding:8px 10px;border-radius:10px;margin-bottom:8px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.msg.me{background:#4f46e5;color:#fff;text-align:right}
+input,select{width:100%;padding:12px;border:2px solid #e2e8f0;border-radius:12px;margin-top:8px;font-size:14px}
+.hidden{display:none!important}
+.flex{display:flex;gap:8px}.flex>*{flex:1}
+.small{font-size:12px;color:#777;margin-top:6px}
+.scoreBar{display:flex;gap:6px;margin:10px 0}.scoreBar div{flex:1;text-align:center;background:#f1f5f9;padding:10px;border-radius:10px}
+.scoreBar b{font-size:18px;display:block}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #eee;display:flex;max-width:480px;margin:0 auto}
+nav button{flex:1;padding:12px 4px;background:none;border:none;font-size:12px;cursor:pointer;color:#666}
+nav button.active{color:#4f46e5;font-weight:800;border-top:3px solid #4f46e5}
+</style>
+</head>
+<body>
+<header><div><b>🛡️ Career Guardian</b><br><span>Class 10 • Pimpri, Pune</span></div>
+<div class="lang"><button onclick="setLang('en')" id="l-en" class="active">EN</button><button onclick="setLang('hi')" id="l-hi">HI</button><button onclick="setLang('mr')" id="l-mr">MR</button></div></header>
+
+<div class="wrap">
+<!-- HOME -->
+<div id="page-home">
+  <div class="card" style="background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff">
+    <h2 id="t-hero">10th ke baad kya? 🤔</h2>
+    <p style="color:#e0e7ff">5-minute test lo, apna best stream aur career roadmap pao. Parent ko bhi share karo.</p>
+    <button class="btn" style="background:#fff;color:#4f46e5" onclick="go('test')">▶ START TEST - 5 MIN</button>
+  </div>
+  <div class="tabs"><button class="active" onclick="filterRoad('all',this)">All</button><button onclick="filterRoad('science',this)">Science</button><button onclick="filterRoad('commerce',this)">Commerce</button><button onclick="filterRoad('arts',this)">Arts</button></div>
+  <div id="roadList"></div>
+  <div class="card"><h2>👨‍👩‍👧 Guardian Tip of the Day</h2><p id="tipText">Bache ko force mat karo. Pehle uska interest samjho, phir stream chunao. 80% bache pressure me galat stream lete hai.</p><button class="btn btn2" onclick="go('guardian')">Guardian Mode Khollo →</button></div>
+</div>
+
+<!-- TEST -->
+<div id="page-test" class="hidden">
+  <div class="card"><h2>🧠 Aptitude + Interest Test</h2><p>Apne mann se jawab do. Koi sahi-galat nahi hai.</p>
+  <div class="progress"><i id="prog"></i></div><p id="qCount">Question 1 / 10</p>
+  <h2 id="qText" style="margin-top:10px"></h2><div id="opts"></div>
+  <button class="btn" onclick="nextQ()">Next →</button></div>
+</div>
+
+<!-- RESULT -->
+<div id="page-result" class="hidden">
+  <div class="card" style="text-align:center"><h2>🎉 Tumhara Result</h2><p id="resultTop"></p>
+  <div class="scoreBar"><div><span>Science</span><b id="s-sci">0</b></div><div><span>Commerce</span><b id="s-com">0</b></div><div><span>Arts</span><b id="s-art">0</b></div></div>
+  <h2 id="resultMain" style="color:#4f46e5"></h2><p id="resultDesc"></p>
+  <button class="btn btn-green" onclick="go('roadmap')">📍 Mera Full Roadmap Dekho</button>
+  <button class="btn btn2" onclick="shareResult()">📤 Parent Ko Share Karo</button></div>
+</div>
+
+<!-- ROADMAP -->
+<div id="page-roadmap" class="hidden"><div class="card"><h2>🗺️ Career Roadmap</h2><p id="roadmapText"></p><div id="roadmapDetail"></div>
+  <input id="studentName" placeholder="Apna naam likho - jaise Aarav"><button class="btn btn-orange" onclick="saveProgress()">✅ Progress Save Karo (Guardian ko dikhega)</button><p class="small" id="savedMsg"></p></div></div>
+
+<!-- GUARDIAN -->
+<div id="page-guardian" class="hidden">
+  <div class="card"><h2>👨‍👩‍👧 Guardian Dashboard</h2><p>Parent ke liye - Bache ko samajhne ka sahi tarika.</p>
+  <label>Bache ka Naam</label><input id="gName" placeholder="Bache ka naam"><label>Class</label><select id="gClass"><option>Class 10</option><option>Class 9</option><option>Class 11</option></select>
+  <button class="btn" onclick="showGuardianReport()">Report Dekho</button><div id="gReport" class="hidden" style="margin-top:12px"></div></div>
+  <div class="card"><h2>💡 Parent Ke Liye 3 Rules</h2><p>1. Marks se career mat chunao, interest se chunao.<br>2. "Sharma ka beta" se compare mat karo.<br>3. Hafte me 1 baar bache se career pe khul ke baat karo.</p></div>
+</div>
+
+<!-- MENTOR -->
+<div id="page-mentor" class="hidden">
+  <div class="card"><h2>💬 Mentor Se Baat Karo</h2><p>Free 10-min doubt - Senior counsellor se.</p><div class="chatbox" id="chat"><div class="msg">Namaste! Main Mentor Priya hu. Tumhe 10th ke baad kya confusion hai? Puchho 🙂</div></div>
+  <div class="flex"><input id="chatIn" placeholder="Apna doubt likho..."><button class="btn" style="width:80px;margin:8px 0 0" onclick="sendChat()">Send</button></div>
+  <div style="margin-top:10px"><button class="opt" onclick="quickQ('Mujhe Maths nahi jamta, kya karu?')">Mujhe Maths nahi jamta?</button><button class="opt" onclick="quickQ('Science me kitna kharcha aata hai?')">Science me kitna kharcha?</button><button class="opt" onclick="quickQ('Arts leke IAS ban sakte hai?')">Arts leke IAS?</button></div></div>
+</div>
+</div>
+
+<nav>
+<button class="active" onclick="go('home',this)">🏠<br>Home</button>
+<button onclick="go('test',this)">🧠<br>Test</button>
+<button onclick="go('roadmap',this)">🗺️<br>Roadmap</button>
+<button onclick="go('guardian',this)">👨‍👩‍👧<br>Guardian</button>
+<button onclick="go('mentor',this)">💬<br>Mentor</button>
+</nav>
+
+<script>
+const careers={
+ science:{title:"Science Stream 🔬",desc:"Tumhe problem solve karna, experiment aur logic pasand hai.",colleges:"ILS nahi, Science ke liye: Fergusson College Pune, Modern College, Pimpri - SNBP College",cost:"11th-12th: ₹30k-₹80k / year",jobs:"Engineer, Doctor, Scientist, Pilot, Data Analyst, Lawyer (BA LLB bhi kar sakte ho)"},
+ commerce:{title:"Commerce Stream 💼",desc:"Tumhe paisa, business, hisaab-kitab aur logo se baat karna pasand hai.",colleges:"Symbiosis Pune, BMCC Pune, Pimpri - Dr. D.Y. Patil College",cost:"11th-12th: ₹25k-₹70k / year",jobs:"CA, CS, Bank Manager, Businessman, Investment Advisor"},
+ arts:{title:"Arts / Humanities Stream 🎨",desc:"Tumhe bolna, likhna, samajhna aur logo ki help karna pasand hai.",colleges:"ILS Law College Pune, Fergusson Arts, SPPU",cost:"11th-12th: ₹15k-₹50k / year",jobs:"IAS/IPS, Lawyer, Teacher, Journalist, Designer, Psychologist"}
+};
+const questions=[
+ {q:"Free time me kya karna sabse achha lagta hai?",o:[["Science - Experiment / Mobile kholna","science"],["Commerce - Paise / Business video dekhna","commerce"],["Arts - Kahani / Drawing / Logo se baat","arts"]]},
+ {q:"School me kaunsa subject sabse easy lagta hai?",o:[["Maths / Science","science"],["Accounts / Business Studies","commerce"],["History / English / Marathi","arts"]]},
+ {q:"Bade hoke kaisa kaam karna hai?",o:[["Lab / Computer / Machine ke saath","science"],["Office / Business / Bank me","commerce"],["Logo ki help / Bolna / Likhna","arts"]]},
+ {q:"Ek problem aaye to tum kya karte ho?",o:[["Logic se solve karta hu","science"],["Faida-nuksaan sochta hu","commerce"],["Logo se puchke samajhta hu","arts"]]},
+ {q:"Kaunsi movie / video zyada dekhte ho?",o:[["Science / Space / Tech","science"],["Business / Shark Tank / Money","commerce"],["History / Motivation / Story","arts"]]},
+ {q:"Team me tumhara role kya hota hai?",o:[["Idea + Solution dena","science"],["Paisa + Plan sambhalna","commerce"],["Sabko samjhana + Lead karna","arts"]]},
+ {q:"Maths ke sawal me kaisa lagta hai?",o:[["Maza aata hai","science"],["Hisab me maza hai, par bada maths nahi","commerce"],["Maths se dar lagta hai, theory achhi hai","arts"]]},
+ {q:"Tumhe kis cheez me sabse zyada tareef milti hai?",o:[["Smart / Logical ho","science"],["Samajhdar / Business mind hai","commerce"],["Achha bolte ho / Creative ho","arts"]]},
+ {q:"Future me kitna risk loge?",o:[["Naya technology try karunga","science"],["Apna business kholunga","commerce"],["Sarkari job / Stable career","arts"]]},
+ {q:"Parent tumse kya bole to khush hoge?",o:[["Beta Engineer/Doctor banega","science"],["Beta CA / Business karega","commerce"],["Beta IAS / Lawyer banega","arts"]]}
+];
+let qi=0, scores={science:0,commerce:0,arts:0}, selected=null, curFilter='all';
+function go(page,btn){ ['home','test','roadmap','guardian','mentor','result'].forEach(p=>document.getElementById('page-'+p).classList.add('hidden')); document.getElementById('page-'+page).classList.remove('hidden'); document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active')); if(btn)btn.classList.add('active'); if(page==='test')renderQ(); window.scrollTo(0,0); }
+function renderQ(){ selected=null; document.getElementById('qCount').innerText=`Question ${qi+1} / ${questions.length}`; document.getElementById('qText').innerText=questions[qi].q; document.getElementById('prog').style.width=(qi/questions.length*100)+'%'; document.getElementById('opts').innerHTML=questions[qi].o.map((x,i)=>`<button class="opt" onclick="pick(this,'${x[1]}')">${x[0]}</button>`).join(''); }
+function pick(el,val){ document.querySelectorAll('.opt').forEach(o=>o.classList.remove('sel')); el.classList.add('sel'); selected=val; }
+function nextQ(){ if(!selected){alert('Ek option chuno 🙂');return;} scores[selected]++; qi++; if(qi>=questions.length){showResult();} else renderQ(); }
+function showResult(){ let best=Object.keys(scores).reduce((a,b)=>scores[a]>scores[b]?a:b); document.getElementById('s-sci').innerText=scores.science; document.getElementById('s-com').innerText=scores.commerce; document.getElementById('s-art').innerText=scores.arts; document.getElementById('resultMain').innerText=careers[best].title; document.getElementById('resultDesc').innerText=careers[best].desc+" Jobs: "+careers[best].jobs; document.getElementById('resultTop').innerText="Tumhara Top Match:"; renderRoadmap(best); go('result'); }
+function renderRoadmap(best='science'){ let c=careers[best]; document.getElementById('roadmapText').innerHTML=`<b>${c.title}</b><br>${c.desc}`; document.getElementById('roadmapDetail').innerHTML=`<div class="road"><b>Step 1: Class 11-12</b><span>${c.title} lo, Pune me admission lo</span></div><div class="road"><b>Step 2: Entrance / Degree</b><span>${best==='science'?'JEE / NEET / MHT-CET':best==='commerce'?'CA Foundation / CUET':'CLAT / CUET / UPSC Foundation'}</span></div><div class="road"><b>Step 3: College - Pune</b><span>${c.colleges}</span></div><div class="road"><b>Step 4: Kharcha</b><span>${c.cost}</span></div><div class="road"><b>Step 5: Career</b><span>${c.jobs}</span></div>`; }
+function filterRoad(type,btn){ curFilter=type; document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); let list=document.getElementById('roadList'); let keys= type==='all'?Object.keys(careers):[type]; list.innerHTML=keys.map(k=>`<div class="card"><h2>${careers[k].title}</h2><p>${careers[k].desc}<br><b>Jobs:</b> ${careers[k].jobs}<br><b>Kharcha:</b> ${careers[k].cost}</p><button class="btn btn2" onclick="renderRoadmap('${k}');go('roadmap')">Roadmap Dekho →</button></div>`).join(''); }
+filterRoad('all',document.querySelector('.tabs button'));
+function shareResult(){ let txt=`Career Guardian Result: Mera top stream ${document.getElementById('resultMain').innerText} hai. App me mera roadmap dekho.`; if(navigator.share){navigator.share({title:'My Career Result',text:txt})} else {navigator.clipboard.writeText(txt); alert('Result copy ho gaya! Parent ko WhatsApp pe bhejo 🙂')} }
+function saveProgress(){ let n=document.getElementById('studentName').value||'Student'; localStorage.setItem('cg_name',n); localStorage.setItem('cg_score',JSON.stringify(scores)); document.getElementById('savedMsg').innerText=`✅ Saved! ${n} ka progress Guardian Dashboard me dikhega.`; }
+function showGuardianReport(){ let n=document.getElementById('gName').value||localStorage.getItem('cg_name')||'Bacha'; let s=JSON.parse(localStorage.getItem('cg_score')||'{"science":0,"commerce":0,"arts":0}'); let best=Object.keys(s).reduce((a,b)=>s[a]>s[b]?a:b); document.getElementById('gReport').classList.remove('hidden'); document.getElementById('gReport').innerHTML=`<div style="background:#f0fdf4;padding:12px;border-radius:12px"><b>${n} ka Report:</b><br>Science: ${s.science} | Commerce: ${s.commerce} | Arts: ${s.arts}<br><b>Suggested:</b> ${careers[best].title}<br><span style="font-size:12px">Tip: Bache se pucho - tumhe isme kya achha laga? Force mat karo.</span></div>`; }
+function sendChat(){ let inp=document.getElementById('chatIn'); if(!inp.value)return; document.getElementById('chat').innerHTML+=`<div class="msg me">${inp.value}</div>`; let q=inp.value; inp.value=''; setTimeout(()=>{ let ans="Bahut achha sawal hai! Pehle apna Aptitude Test lo, usse pata chalega tumhe kaunsa stream suit karega. Test ke baad Roadmap me full plan hai."; if(q.toLowerCase().includes('maths')) ans="Maths se darna normal hai. Roz 30 min practice + basic se shuru karo. Agar maths bilkul nahi jamta to Commerce / Arts me bhi bahut achhe career hai."; if(q.toLowerCase().includes('kharcha')) ans="Science me 11th-12th me ₹30k-80k/year, Commerce me ₹25k-70k, Arts me ₹15k-50k lagta hai Pune me. Scholarship bhi milti hai."; if(q.toLowerCase().includes('ias')) ans="Haan! Arts leke IAS ban sakte ho. 11th me Arts lo, graduation ke baad UPSC ki taiyari karo."; document.getElementById('chat').innerHTML+=`<div class="msg">Mentor Priya: ${ans}</div>`; document.getElementById('chat').scrollTop=9999; },600); }
+function quickQ(t){ document.getElementById('chatIn').value=t; sendChat(); }
+function setLang(l){ ['en','hi','mr'].forEach(x=>document.getElementById('l-'+x).classList.remove('active')); document.getElementById('l-'+l).classList.add('active'); document.getElementById('t-hero').innerText = l==='hi'?"10th ke baad kya? 🤔":l==='mr'?"10वी नंतर काय? 🤔":"10th ke baad kya? 🤔"; document.getElementById('tipText').innerText = l==='mr'?"मुलाला जबरदस्ती करू नका. आधी त्याची आवड समजून घ्या.":l==='hi'?"Bache ko force mat karo. Pehle uska interest samjho.":"Bache ko force mat karo. Pehle uska interest samjho, phir stream chunao."; }
+renderRoadmap('science');
+</script>
+</body>
+</html>
