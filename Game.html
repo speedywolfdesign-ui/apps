@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DO NOT CRASH - Realistic</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:#0a0a0a;font-family:Arial, sans-serif;overflow:hidden;display:flex;justify-content:center;align-items:center;height:100vh;height:100dvh}
+  #wrap{width:100%;max-width:430px;height:100%;max-height:920px;position:relative;background:#111;overflow:hidden;box-shadow:0 0 40px #000}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #hud{position:absolute;top:0;left:0;right:0;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;color:#fff;z-index:5;pointer-events:none;text-shadow:0 2px 6px #000}
+  #hud b{font-size:15px}
+  #hud span{font-size:12px;opacity:.9;display:block}
+  .pill{background:rgba(0,0,0,.55);backdrop-filter:blur(6px);padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25)}
+  #stageBanner{position:absolute;top:38%;left:0;right:0;text-align:center;color:#fff;z-index:6;pointer-events:none;display:none}
+  #stageBanner h1{font-size:42px;letter-spacing:1px;text-shadow:0 4px 20px #000,0 0 30px #ffcc00}
+  #stageBanner p{font-size:16px;margin-top:6px;text-shadow:0 2px 8px #000}
+  #overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.65),rgba(0,0,0,.85));display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;z-index:10}
+  #overlay h1{font-size:38px;line-height:.95;color:#ffcc00;text-shadow:0 4px 0 #c00,0 8px 20px #000}
+  #overlay h1 i{color:#fff;font-style:normal}
+  #overlay p{margin:14px 0 6px;font-size:14px;line-height:1.5;opacity:.9}
+  .carPrev{font-size:52px;margin:8px 0}
+  button{margin-top:16px;background:#ffcc00;color:#000;border:none;padding:15px 32px;border-radius:999px;font-size:18px;font-weight:900;cursor:pointer;box-shadow:0 6px 0 #b89a00}
+  button:active{transform:translateY(3px);box-shadow:0 2px 0 #b89a00}
+  #controls{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;z-index:7}
+  #controls button{width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.5);color:#fff;font-size:28px;backdrop-filter:blur(4px);box-shadow:none;padding:0}
+  #scorePop{position:absolute;top:72px;left:50%;transform:translateX(-50%);color:#ffcc00;font-weight:900;font-size:20px;text-shadow:0 2px 8px #000;opacity:0;transition:.3s;z-index:6;pointer-events:none}
+  .rain{position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="430" height="920"></canvas>
+  <div id="hud">
+    <div class="pill"><span>STAGE</span><b id="stageTxt">1 / 5</b></div>
+    <div class="pill" style="text-align:center"><span>SCORE</span><b id="scoreTxt">0</b></div>
+    <div class="pill" style="text-align:right"><span>❤️ LIVES</span><b id="lifeTxt">❤️❤️❤️</b></div>
+  </div>
+  <div id="scorePop">+100</div>
+  <div id="stageBanner"><h1 id="bannerTitle">STAGE 1</h1><p id="bannerSub">City Road • Survive 30s</p></div>
+  <div id="rain" class="rain"></div>
+  <div id="overlay">
+    <div style="font-size:13px;letter-spacing:3px;opacity:.8">SOFTGAMES STYLE</div>
+    <h1>DO NOT<br><i>CRASH</i></h1>
+    <div class="carPrev">🚗💨</div>
+    <p>Tap LEFT / RIGHT or drag to change lane.<br>Don't crash! Survive all 5 stages.</p>
+    <p style="font-size:12px">Stage 1 City • 2 Highway • 3 Night • 4 Rain • 5 Extreme</p>
+    <button onclick="startGame()">▶ PLAY</button>
+    <div id="finalMsg" style="margin-top:12px;font-size:13px;color:#ffcc00"></div>
+  </div>
+  <div id="controls">
+    <button onclick="move(-1)">◀</button>
+    <button onclick="move(1)">▶</button>
+  </div>
+</div>
+
+<script>
+const cv=document.getElementById('game'), ctx=cv.getContext('2d');
+const W=430,H=920;
+let running=false, score=0, lives=3, stage=1, stageTime=0, speed=6;
+let player={lane:1,x:215,y:760,w:58,h:108};
+let enemies=[], roadY=0, shake=0, lastSpawn=0;
+const stages=[
+ {name:"CITY ROAD",speed:6,spawn:900,bg:"#2e7d32"},
+ {name:"HIGHWAY",speed:8.5,spawn:700,bg:"#1a5c2a"},
+ {name:"NIGHT CITY",speed:10,spawn:600,bg:"#0a1a2a"},
+ {name:"RAIN STORM",speed:11,spawn:520,bg:"#263238"},
+ {name:"EXTREME",speed:13.5,spawn:430,bg:"#3a1a00"},
+];
+const laneX=[78,215,352];
+const colors=["#e53935","#fb8c00","#3949ab","#00897b","#8e24aa","#fdd835","#fff","#90a4ae"];
+const carColors=["#ff3d00","#2962ff","#00c853","#ffab00"];
+
+function laneCenter(l){return laneX[l];}
+function move(d){ if(!running)return; player.lane=Math.max(0,Math.min(2,player.lane+d)); }
+let startX=0;
+cv.addEventListener('touchstart',e=>{startX=e.touches[0].clientX},{passive:true});
+cv.addEventListener('touchend',e=>{let dx=e.changedTouches[0].clientX-startX; if(dx>25)move(1); else if(dx<-25)move(-1);},{passive:true});
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1); if(e.key==='ArrowRight')move(1);});
+
+function showBanner(t,s){let b=document.getElementById('stageBanner');document.getElementById('bannerTitle').innerText=t;document.getElementById('bannerSub').innerText=s;b.style.display='block';setTimeout(()=>b.style.display='none',1800);}
+function startGame(){
+  score=0; lives=3; stage=1; stageTime=0; enemies=[]; player.lane=1;
+  running=true; document.getElementById('overlay').style.display='none';
+  document.getElementById('rain').style.opacity = stage===4?1:0;
+  showBanner("STAGE 1","City Road • Survive 30s");
+}
+function drawCar(x,y,w,h,color,isPlayer){
+  ctx.save(); ctx.translate(x,y);
+  if(shake>0) ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  // shadow
+  ctx.fillStyle="rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(0,h/2+6,w/2+6,10,0,0,Math.PI*2); ctx.fill();
+  // body with gradient = realistic
+  let g=ctx.createLinearGradient(-w/2,0,w/2,0); g.addColorStop(0,color); g.addColorStop(.5,'#ffffff33'); g.addColorStop(1,'#00000055');
+  ctx.fillStyle=g;
+  ctx.beginPath(); ctx.roundRect(-w/2,-h/2,w,h,16); ctx.fill();
+  // cabin
+  ctx.fillStyle="#111"; ctx.beginPath(); ctx.roundRect(-w/2+8,-h/2+22,w-16,h-48,10); ctx.fill();
+  ctx.fillStyle="rgba(180,220,255,.9)"; ctx.beginPath(); ctx.roundRect(-w/2+12,-h/2+28,w-24,22,6); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(-w/2+12,h/2-48,w-24,22,6); ctx.fill();
+  // windshield shine
+  ctx.fillStyle="rgba(255,255,255,.5)"; ctx.beginPath(); ctx.moveTo(-w/2+14,-h/2+28); ctx.lineTo(-w/2+22,-h/2+50); ctx.lineTo(-w/2+14,-h/2+50); ctx.fill();
+  // headlights
+  ctx.fillStyle=isPlayer?"#fff59d":"#fff"; ctx.beginPath(); ctx.arc(-w/2+12,-h/2+6,5,0,Math.PI*2); ctx.arc(w/2-12,-h/2+6,5,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="#ff1744"; ctx.beginPath(); ctx.arc(-w/2+12,h/2-6,4,0,Math.PI*2); ctx.arc(w/2-12,h/2-6,4,0,Math.PI*2); ctx.fill();
+  // wheels
+  ctx.fillStyle="#111"; ctx.fillRect(-w/2-5,-h/2+14,8,22); ctx.fillRect(w/2-3,-h/2+14,8,22); ctx.fillRect(-w/2-5,h/2-36,8,22); ctx.fillRect(w/2-3,h/2-36,8,22);
+  // headlight beam at night
+  if(stage>=3 && isPlayer){ let lg=ctx.createLinearGradient(0,-h/2,0,-h/2-160); lg.addColorStop(0,"rgba(255,240,150,.35)"); lg.addColorStop(1,"rgba(255,240,150,0)"); ctx.fillStyle=lg; ctx.beginPath(); ctx.moveTo(-w/2,-h/2); ctx.lineTo(w/2,-h/2); ctx.lineTo(w/2+40,-h/2-160); ctx.lineTo(-w/2-40,-h/2-160); ctx.fill(); }
+  ctx.restore();
+}
+function spawnEnemy(){
+  let lane=Math.floor(Math.random()*3);
+  // avoid spawning on same lane too close
+  if(enemies.some(e=>e.lane===lane && e.y<150)) return;
+  enemies.push({lane,x:laneX[lane],y:-140,w:58,h:108,color:colors[Math.floor(Math.random()*colors.length)],passed:false});
+}
+function update(){
+  if(!running) return;
+  let st=stages[stage-1]; speed=st.speed; stageTime+=1/60;
+  roadY+=speed; if(roadY>60) roadY=0;
+  // smooth lane move
+  let target=laneX[player.lane]; player.x+=(target-player.x)*0.18;
+  if(Date.now()-lastSpawn>st.spawn){ spawnEnemy(); lastSpawn=Date.now(); }
+  enemies.forEach(e=>{ e.y+=speed*1.05; if(e.y>H+150 && !e.passed){e.passed=true; score+=100; popScore();} });
+  enemies=enemies.filter(e=>e.y<H+200);
+  // collision
+  enemies.forEach(e=>{
+    if(Math.abs(e.x-player.x)<48 && Math.abs(e.y-player.y)<92){
+      enemies=enemies.filter(x=>x!==e); lives--; shake=18; navigator.vibrate&&navigator.vibrate(200);
+      document.getElementById('lifeTxt').innerText="❤️".repeat(Math.max(0,lives));
+      if(lives<=0) gameOver(false);
+    }
+  });
+  // stage clear
+  if(stageTime>=30){
+    if(stage>=5){ gameOver(true); return; }
+    stage++; stageTime=0; enemies=[]; showBanner("STAGE "+stage, stages[stage-1].name+" • Survive 30s");
+    document.getElementById('rain').style.opacity = stage===4?1:0;
+  }
+  document.getElementById('scoreTxt').innerText=score;
+  document.getElementById('stageTxt').innerText=stage+" / 5";
+  if(shake>0) shake-=1;
+}
+function popScore(){let p=document.getElementById('scorePop');p.style.opacity=1;p.style.top='62px';setTimeout(()=>p.style.opacity=0,400);}
+function gameOver(win){
+  running=false;
+  let ov=document.getElementById('overlay'); ov.style.display='flex';
+  document.querySelector('#overlay h1').innerHTML = win ? "YOU WIN!🏆" : "CRASHED!💥";
+  document.getElementById('finalMsg').innerText = win ? "All 5 stages cleared! Score: "+score : "Score: "+score+" • Try again!";
+  document.querySelector('#overlay button').innerText="▶ PLAY AGAIN";
+}
+function draw(){
+  let st=stages[stage-1];
+  // grass / side
+  ctx.fillStyle= stage===3 ? "#0d1a12" : st.bg; ctx.fillRect(0,0,W,H);
+  // side texture - trees / buildings
+  ctx.fillStyle="rgba(0,0,0,.18)";
+  for(let y=-60+ (roadY%120); y<H; y+=120){
+    ctx.beginPath(); ctx.arc(22,y,18,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(W-22,y,18,0,Math.PI*2); ctx.fill();
+    if(stage>=3){ ctx.fillStyle="#ffcc00"; ctx.fillRect(8,y-6,6,6); ctx.fillRect(W-14,y-6,6,6); ctx.fillStyle="rgba(0,0,0,.18)"; }
+  }
+  // road
+  let roadX=38, roadW=W-76;
+  let rg=ctx.createLinearGradient(roadX,0,roadX+roadW,0); rg.addColorStop(0,"#2b2b2b"); rg.addColorStop(.5,"#3d3d3d"); rg.addColorStop(1,"#232323");
+  ctx.fillStyle=rg; ctx.fillRect(roadX,0,roadW,H);
+  // edge lines
+  ctx.fillStyle="#ffcc00"; ctx.fillRect(roadX+4,0,4,H); ctx.fillRect(roadX+roadW-8,0,4,H);
+  // lane dashes - moving
+  ctx.fillStyle="rgba(255,255,255,.9)";
+  for(let y=-60+roadY; y<H; y+=60){
+    ctx.fillRect(roadX+roadW/3-2,y,4,30);
+    ctx.fillRect(roadX+roadW*2/3-2,y,4,30);
+  }
+  // rain overlay lines
+  if(stage===4){ ctx.strokeStyle="rgba(255,255,255,.25)"; for(let i=0;i<30;i++){let rx=Math.random()*W, ry=Math.random()*H; ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(rx-8,ry+18); ctx.stroke();} }
+  // night darkness
+  if(stage===3){ ctx.fillStyle="rgba(0,10,40,.18)"; ctx.fillRect(0,0,W,H); }
+  enemies.forEach(e=>drawCar(e.x,e.y,e.w,e.h,e.color,false));
+  if(running||lives>0) drawCar(player.x,player.y,player.w,player.h,carColors[(stage-1)%4],true);
+  // vignette
+  let vg=ctx.createRadialGradient(W/2,H/2,200,W/2,H/2,650); vg.addColorStop(0,"transparent"); vg.addColorStop(1,"rgba(0,0,0,.45)"); ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+}
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+loop();
+</script>
+</body>
+</html>
