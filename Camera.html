@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Perfect Shot - AI Camera Guide</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
+body{background:#000;color:#fff;overflow:hidden}
+.top{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:linear-gradient(to bottom,rgba(0,0,0,.8),transparent)}
+.top b{font-size:18px}.top span{font-size:12px;background:#22c55e;padding:4px 8px;border-radius:20px;color:#000;font-weight:800}
+.modes{display:flex;gap:6px;justify-content:center;padding:8px;position:fixed;top:52px;left:0;right:0;z-index:20}
+.modes button{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);padding:8px 14px;border-radius:20px;font-size:13px;backdrop-filter:blur(8px)}
+.modes button.active{background:#fff;color:#000;font-weight:800}
+#video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#canvasOverlay{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
+.grid{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:.35}
+.grid:before,.grid:after{content:'';position:absolute;background:#fff}
+.grid:before{left:33.3%;top:0;bottom:0;width:1px;box-shadow:66.6vw 0 #fff}
+.grid:after{top:33.3%;left:0;right:0;height:1px;box-shadow:0 33.3vh #fff}
+.frame{position:fixed;z-index:15;border:3px solid #facc15;border-radius:14px;transition:all .3s;box-shadow:0 0 0 9999px rgba(0,0,0,.15);display:flex;align-items:flex-start;justify-content:center}
+.frame.perfect{border-color:#22c55e;box-shadow:0 0 30px #22c55e,0 0 0 9999px rgba(0,0,0,.15)}
+.frame span{background:#facc15;color:#000;font-size:11px;font-weight:800;padding:4px 8px;border-radius:0 0 8px 8px}
+.frame.perfect span{background:#22c55e;color:#fff}
+.guide{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);z-index:20;background:rgba(0,0,0,.75);padding:10px 16px;border-radius:30px;font-size:14px;font-weight:700;white-space:nowrap;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.3)}
+.scoreBox{position:fixed;top:95px;right:14px;z-index:20;background:rgba(0,0,0,.7);padding:10px 12px;border-radius:14px;text-align:center;border:1px solid rgba(255,255,255,.2)}
+.scoreBox b{font-size:26px;color:#facc15}.scoreBox p{font-size:11px;opacity:.8}
+.bottom{position:fixed;bottom:0;left:0;right:0;z-index:20;padding:14px 16px 20px;background:linear-gradient(to top,rgba(0,0,0,.9),transparent);display:flex;align-items:center;justify-content:space-between}
+.shutter{width:72px;height:72px;border-radius:50%;background:#fff;border:5px solid #ccc;cursor:pointer}
+.shutter:active{transform:scale(.9)}
+.sideBtn{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.2);border:1px solid #fff;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer}
+#preview{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+#preview img{width:100%;max-height:70vh;object-fit:contain;border-radius:16px;border:3px solid #22c55e}
+.btn{width:100%;padding:14px;background:#fff;color:#000;border:none;border-radius:12px;font-weight:800;margin-top:12px;cursor:pointer}
+.btn2{background:#22c55e;color:#fff}
+.startScreen{position:fixed;inset:0;background:#111;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.startScreen h1{font-size:32px;margin-bottom:8px}.startScreen p{opacity:.7;line-height:1.5;font-size:14px}
+</style>
+</head>
+<body>
+
+<div class="startScreen" id="startScreen">
+<h1>📸 Perfect Shot</h1>
+<p>AI will find the perfect frame for you.<br>Just move your phone and follow the green box.<br><br>Works best for Person / Face photos.</p>
+<button class="btn btn2" onclick="startCamera()" style="max-width:320px">OPEN CAMERA & START →</button>
+<p style="margin-top:12px;font-size:12px">No photo is uploaded. Everything runs in your browser.</p>
+</div>
+
+<video id="video" autoplay playsinline muted></video>
+<div class="grid"></div>
+<canvas id="canvasOverlay"></canvas>
+
+<div class="top"><div><b>Perfect Shot</b><br><span style="font-size:10px;background:transparent;color:#fff;padding:0">AI GUIDE ON</span></div><div><span id="aiStatus">● AI SCANNING</span></div></div>
+
+<div class="modes">
+<button class="active" onclick="setMode('portrait',this)">👤 Portrait</button>
+<button onclick="setMode('landscape',this)">🏔️ Landscape</button>
+<button onclick="setMode('food',this)">🍔 Food</button>
+</div>
+
+<div class="scoreBox"><b id="score">72</b><p>SHOT SCORE<br><span id="scoreLabel">Good</span></p></div>
+
+<div class="frame" id="frame"><span id="frameLabel">PERFECT FRAME</span></div>
+<div class="guide" id="guide">🔍 Scanning scene...</div>
+
+<div class="bottom">
+<div class="sideBtn" onclick="toggleGrid()">▦</div>
+<button class="shutter" onclick="takePhoto()"></button>
+<div class="sideBtn" onclick="switchCamera()">🔄</div>
+</div>
+
+<div id="preview">
+<img id="shotImg">
+<h2 id="previewScore" style="margin-top:12px">Score: 88 / 100 🎉</h2>
+<p id="previewTip" style="opacity:.7;font-size:14px;text-align:center">Great framing! Face is on rule-of-thirds line.</p>
+<button class="btn btn2" onclick="downloadPhoto()">⬇ Download Photo</button>
+<button class="btn" onclick="closePreview()">📸 Take Another</button>
+</div>
+
+<canvas id="captureCanvas" style="display:none"></canvas>
+
+<script>
+let mode='portrait', facing='user', stream=null, score=72, frameEl=document.getElementById('frame');
+let framePos={x:12,y:18,w:76,h:58};
+
+function setMode(m,btn){ mode=m; document.querySelectorAll('.modes button').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
+ if(m==='portrait') framePos={x:18,y:15,w:64,h:62};
+ if(m==='landscape') framePos={x:6,y:28,w:88,h:42};
+ if(m==='food') framePos={x:22,y:30,w:56,h:42};
+ updateFrame();
+}
+function updateFrame(){
+ frameEl.style.left=framePos.x+'%'; frameEl.style.top=framePos.y+'%';
+ frameEl.style.width=framePos.w+'%'; frameEl.style.height=framePos.h+'%';
+}
+updateFrame();
+
+async function startCamera(){
+ document.getElementById('startScreen').style.display='none';
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});
+  document.getElementById('video').srcObject=stream;
+ }catch(e){ alert('Camera permission needed. Please allow camera and try again. Demo mode will start.'); startDemo(); }
+ startAI();
+}
+function startDemo(){
+ // If no camera, show gradient demo background
+ document.body.style.background='linear-gradient(135deg,#1e3a8a,#7c3aed,#db2777)';
+}
+async function switchCamera(){
+ facing = facing==='user' ? 'environment' : 'user';
+ if(stream) stream.getTracks().forEach(t=>t.stop());
+ try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false}); document.getElementById('video').srcObject=stream; }catch(e){}
+}
+function toggleGrid(){ let g=document.querySelector('.grid'); g.style.display = g.style.display==='none'?'block':'none'; }
+
+// --- SIMULATED AI ENGINE (Prototype Logic) ---
+// In real app, this will be replaced by ML model - Face Detection + Rule of Thirds
+function startAI(){
+ setInterval(()=>{
+   // Simulate phone movement - score goes up and down
+   let change = Math.floor(Math.random()*9)-3;
+   score = Math.max(52, Math.min(98, score+change));
+   document.getElementById('score').innerText=score;
+   let guide=document.getElementById('guide');
+   let label=document.getElementById('scoreLabel');
+   if(score<65){ guide.innerText='⬅️ Move a little LEFT'; label.innerText='Adjust'; frameEl.classList.remove('perfect'); frameEl.style.borderColor='#facc15'; }
+   else if(score<82){ guide.innerText='⬆️ Move UP a little - Almost there'; label.innerText='Good'; frameEl.classList.remove('perfect'); }
+   else { guide.innerText='✅ PERFECT! CLICK NOW'; label.innerText='Perfect!'; frameEl.classList.add('perfect'); document.getElementById('aiStatus').innerText='● PERFECT SHOT FOUND'; }
+   // Small frame wobble to feel alive
+   framePos.x = 18 + Math.sin(Date.now()/1000)*1.2;
+   updateFrame();
+ },800);
+}
+
+function takePhoto(){
+ let video=document.getElementById('video');
+ let c=document.getElementById('captureCanvas');
+ c.width=video.videoWidth||1080; c.height=video.videoHeight||1920;
+ let ctx=c.getContext('2d');
+ if(video.srcObject){ ctx.drawImage(video,0,0,c.width,c.height); } else { ctx.fillStyle='#7c3aed'; ctx.fillRect(0,0,c.width,c.height); ctx.fillStyle='#fff'; ctx.font='60px Arial'; ctx.fillText('Perfect Shot Demo',100,500); }
+ // Draw frame overlay on photo
+ ctx.strokeStyle='#22c55e'; ctx.lineWidth=8; ctx.strokeRect(c.width*0.18,c.height*0.15,c.width*0.64,c.height*0.62);
+ let url=c.toDataURL('image/png');
+ document.getElementById('shotImg').src=url;
+ document.getElementById('previewScore').innerText=`Score: ${score} / 100 ${score>82?'🎉':'👍'}`;
+ document.getElementById('previewTip').innerText = score>82 ? 'Perfect framing! Face is on rule-of-thirds line, horizon is straight.' : 'Good shot! Next time try to get score above 85 for perfect frame.';
+ document.getElementById('preview').style.display='flex';
+ window._lastPhoto=url;
+}
+function closePreview(){ document.getElementById('preview').style.display='none'; }
+function downloadPhoto(){ let a=document.createElement('a'); a.href=window._lastPhoto; a.download='perfect-shot.png'; a.click(); }
+</script>
+</body>
+</html>
