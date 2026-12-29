@@ -3,65 +3,72 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Perfect Shot - AI Camera Guide</title>
+<title>Perfect Shot - AI Camera</title>
+<link rel="manifest" href="data:application/json,{}">
+<meta name="theme-color" content="#000000">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
-body{background:#000;color:#fff;overflow:hidden}
-.top{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:linear-gradient(to bottom,rgba(0,0,0,.8),transparent)}
-.top b{font-size:18px}.top span{font-size:12px;background:#22c55e;padding:4px 8px;border-radius:20px;color:#000;font-weight:800}
-.modes{display:flex;gap:6px;justify-content:center;padding:8px;position:fixed;top:52px;left:0;right:0;z-index:20}
-.modes button{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);padding:8px 14px;border-radius:20px;font-size:13px;backdrop-filter:blur(8px)}
+body{background:#000;color:#fff;overflow:hidden;height:100dvh}
+.top{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:linear-gradient(to bottom,rgba(0,0,0,.85),transparent)}
+.top b{font-size:19px}.top small{opacity:.7;font-size:11px}
+.pill{background:#22c55e;color:#000;padding:5px 10px;border-radius:20px;font-size:11px;font-weight:800}
+.modes{position:fixed;top:56px;left:0;right:0;z-index:30;display:flex;gap:6px;justify-content:center;padding:6px}
+.modes button{background:rgba(0,0,0,.5);color:#fff;border:1px solid rgba(255,255,255,.5);padding:8px 14px;border-radius:20px;font-size:13px;backdrop-filter:blur(8px)}
 .modes button.active{background:#fff;color:#000;font-weight:800}
-#video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
-#canvasOverlay{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
-.grid{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:.35}
-.grid:before,.grid:after{content:'';position:absolute;background:#fff}
-.grid:before{left:33.3%;top:0;bottom:0;width:1px;box-shadow:66.6vw 0 #fff}
-.grid:after{top:33.3%;left:0;right:0;height:1px;box-shadow:0 33.3vh #fff}
-.frame{position:fixed;z-index:15;border:3px solid #facc15;border-radius:14px;transition:all .3s;box-shadow:0 0 0 9999px rgba(0,0,0,.15);display:flex;align-items:flex-start;justify-content:center}
-.frame.perfect{border-color:#22c55e;box-shadow:0 0 30px #22c55e,0 0 0 9999px rgba(0,0,0,.15)}
-.frame span{background:#facc15;color:#000;font-size:11px;font-weight:800;padding:4px 8px;border-radius:0 0 8px 8px}
-.frame.perfect span{background:#22c55e;color:#fff}
-.guide{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);z-index:20;background:rgba(0,0,0,.75);padding:10px 16px;border-radius:30px;font-size:14px;font-weight:700;white-space:nowrap;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.3)}
-.scoreBox{position:fixed;top:95px;right:14px;z-index:20;background:rgba(0,0,0,.7);padding:10px 12px;border-radius:14px;text-align:center;border:1px solid rgba(255,255,255,.2)}
-.scoreBox b{font-size:26px;color:#facc15}.scoreBox p{font-size:11px;opacity:.8}
-.bottom{position:fixed;bottom:0;left:0;right:0;z-index:20;padding:14px 16px 20px;background:linear-gradient(to top,rgba(0,0,0,.9),transparent);display:flex;align-items:center;justify-content:space-between}
-.shutter{width:72px;height:72px;border-radius:50%;background:#fff;border:5px solid #ccc;cursor:pointer}
-.shutter:active{transform:scale(.9)}
-.sideBtn{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.2);border:1px solid #fff;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer}
-#preview{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
-#preview img{width:100%;max-height:70vh;object-fit:contain;border-radius:16px;border:3px solid #22c55e}
-.btn{width:100%;padding:14px;background:#fff;color:#000;border:none;border-radius:12px;font-weight:800;margin-top:12px;cursor:pointer}
-.btn2{background:#22c55e;color:#fff}
-.startScreen{position:fixed;inset:0;background:#111;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
-.startScreen h1{font-size:32px;margin-bottom:8px}.startScreen p{opacity:.7;line-height:1.5;font-size:14px}
+#video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.grid{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:.4}
+.grid i{position:absolute;background:rgba(255,255,255,.8)}
+.grid .v1{left:33.33%;top:0;bottom:0;width:1px}.grid .v2{left:66.66%;top:0;bottom:0;width:1px}
+.grid .h1{top:33.33%;left:0;right:0;height:1px}.grid .h2{top:66.66%;left:0;right:0;height:1px}
+#frame{position:fixed;z-index:20;border:3px solid #facc15;border-radius:16px;transition:all .25s;pointer-events:none;display:none}
+#frame.perfect{border-color:#22c55e;box-shadow:0 0 25px #22c55e}
+#frame span{position:absolute;top:-26px;left:50%;transform:translateX(-50%);background:#facc15;color:#000;font-size:11px;font-weight:800;padding:4px 8px;border-radius:20px;white-space:nowrap}
+#frame.perfect span{background:#22c55e;color:#fff}
+.corner{position:absolute;width:22px;height:22px;border:4px solid #fff;border-radius:4px}
+.c1{top:-3px;left:-3px;border-right:none;border-bottom:none}.c2{top:-3px;right:-3px;border-left:none;border-bottom:none}
+.c3{bottom:-3px;left:-3px;border-right:none;border-top:none}.c4{bottom:-3px;right:-3px;border-left:none;border-top:none}
+.scoreBox{position:fixed;top:100px;right:12px;z-index:30;background:rgba(0,0,0,.7);padding:10px 12px;border-radius:14px;text-align:center;border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(8px)}
+.scoreBox b{font-size:28px;color:#facc15}.scoreBox p{font-size:11px;opacity:.8}
+.guide{position:fixed;bottom:155px;left:50%;transform:translateX(-50%);z-index:30;background:rgba(0,0,0,.78);padding:11px 16px;border-radius:30px;font-size:14px;font-weight:700;white-space:nowrap;border:1px solid rgba(255,255,255,.3);max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.tips{position:fixed;bottom:118px;left:50%;transform:translateX(-50%);z-index:30;font-size:12px;opacity:.85;background:rgba(0,0,0,.5);padding:6px 12px;border-radius:20px;white-space:nowrap}
+.bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;padding:14px 18px 22px;background:linear-gradient(to top,rgba(0,0,0,.9),transparent);display:flex;align-items:center;justify-content:space-between}
+.shutter{width:74px;height:74px;border-radius:50%;background:#fff;border:6px solid #d1d5db;cursor:pointer;box-shadow:0 0 0 4px rgba(255,255,255,.2)}
+.shutter:active{transform:scale(.92)}
+.sideBtn{width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.18);border:1px solid #fff;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer}
+#start{position:fixed;inset:0;background:#0f172a;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px;text-align:center}
+#start h1{font-size:34px;margin-bottom:8px}#start p{opacity:.75;line-height:1.6;font-size:14px;max-width:340px}
+.btn{width:100%;max-width:320px;padding:15px;background:#22c55e;color:#fff;border:none;border-radius:14px;font-weight:800;font-size:16px;margin-top:18px;cursor:pointer}
+.btn2{background:#fff;color:#000}
+#preview{position:fixed;inset:0;background:#000;z-index:60;display:none;flex-direction:column;padding:16px;overflow:auto}
+#preview img{width:100%;border-radius:16px;border:3px solid #22c55e;max-height:68vh;object-fit:contain}
+#gallery{position:fixed;bottom:110px;left:12px;z-index:30;display:flex;gap:6px}
+#gallery img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:2px solid #fff}
 </style>
 </head>
 <body>
 
-<div class="startScreen" id="startScreen">
+<div id="start">
 <h1>📸 Perfect Shot</h1>
-<p>AI will find the perfect frame for you.<br>Just move your phone and follow the green box.<br><br>Works best for Person / Face photos.</p>
-<button class="btn btn2" onclick="startCamera()" style="max-width:320px">OPEN CAMERA & START →</button>
-<p style="margin-top:12px;font-size:12px">No photo is uploaded. Everything runs in your browser.</p>
+<p><b>Real AI Camera Guide</b><br>It finds your face, checks Rule of Thirds, and tells you when to click.<br><br>• Green Box = Perfect<br>• Yellow Box = Move a little<br>• Score 85+ = Click Now</p>
+<button class="btn" onclick="startCamera()">OPEN CAMERA →</button>
+<button class="btn btn2" onclick="startDemo()">Try Without Camera (Demo)</button>
+<p style="font-size:11px;margin-top:14px">100% Private. No photo leaves your phone. Works on GitHub Pages.</p>
 </div>
 
 <video id="video" autoplay playsinline muted></video>
-<div class="grid"></div>
-<canvas id="canvasOverlay"></canvas>
+<div class="grid"><i class="v1"></i><i class="v2"></i><i class="h1"></i><i class="h2"></i></div>
+<div id="frame"><span id="frameLabel">FINDING FACE...</span><i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i></div>
 
-<div class="top"><div><b>Perfect Shot</b><br><span style="font-size:10px;background:transparent;color:#fff;padding:0">AI GUIDE ON</span></div><div><span id="aiStatus">● AI SCANNING</span></div></div>
-
+<div class="top"><div><b>Perfect Shot</b><br><small id="engineText">AI Engine: Checking...</small></div><div class="pill" id="statusPill">● LIVE</div></div>
 <div class="modes">
 <button class="active" onclick="setMode('portrait',this)">👤 Portrait</button>
 <button onclick="setMode('landscape',this)">🏔️ Landscape</button>
 <button onclick="setMode('food',this)">🍔 Food</button>
 </div>
-
-<div class="scoreBox"><b id="score">72</b><p>SHOT SCORE<br><span id="scoreLabel">Good</span></p></div>
-
-<div class="frame" id="frame"><span id="frameLabel">PERFECT FRAME</span></div>
-<div class="guide" id="guide">🔍 Scanning scene...</div>
+<div class="scoreBox"><b id="score">--</b><p>SHOT SCORE<br><span id="scoreLabel">Scanning</span></p></div>
+<div class="guide" id="guide">🔍 Show your face to start</div>
+<div class="tips" id="tips">Tip: Keep eyes on top third line</div>
+<div id="gallery"></div>
 
 <div class="bottom">
 <div class="sideBtn" onclick="toggleGrid()">▦</div>
@@ -71,85 +78,171 @@ body{background:#000;color:#fff;overflow:hidden}
 
 <div id="preview">
 <img id="shotImg">
-<h2 id="previewScore" style="margin-top:12px">Score: 88 / 100 🎉</h2>
-<p id="previewTip" style="opacity:.7;font-size:14px;text-align:center">Great framing! Face is on rule-of-thirds line.</p>
-<button class="btn btn2" onclick="downloadPhoto()">⬇ Download Photo</button>
-<button class="btn" onclick="closePreview()">📸 Take Another</button>
+<h2 id="previewScore" style="margin:12px 0 4px">Score: 0</h2>
+<p id="previewTip" style="opacity:.7;font-size:14px"></p>
+<button class="btn" onclick="downloadPhoto()">⬇ Download Photo</button>
+<button class="btn btn2" onclick="closePreview()">📸 Take Another</button>
+<button class="btn" style="background:#111827;color:#fff" onclick="sharePhoto()">📤 Share</button>
 </div>
-
-<canvas id="captureCanvas" style="display:none"></canvas>
+<canvas id="cap" style="display:none"></canvas>
 
 <script>
-let mode='portrait', facing='user', stream=null, score=72, frameEl=document.getElementById('frame');
-let framePos={x:12,y:18,w:76,h:58};
+let mode='portrait', facing='user', stream=null, detector=null, isDemo=false, lastPhoto=null, lastScore=0;
+let video=document.getElementById('video'), frame=document.getElementById('frame');
 
-function setMode(m,btn){ mode=m; document.querySelectorAll('.modes button').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
- if(m==='portrait') framePos={x:18,y:15,w:64,h:62};
- if(m==='landscape') framePos={x:6,y:28,w:88,h:42};
- if(m==='food') framePos={x:22,y:30,w:56,h:42};
- updateFrame();
-}
-function updateFrame(){
- frameEl.style.left=framePos.x+'%'; frameEl.style.top=framePos.y+'%';
- frameEl.style.width=framePos.w+'%'; frameEl.style.height=framePos.h+'%';
-}
-updateFrame();
+function setMode(m,btn){ mode=m; document.querySelectorAll('.modes button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
 
 async function startCamera(){
- document.getElementById('startScreen').style.display='none';
+ document.getElementById('start').style.display='none';
  try{
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});
-  document.getElementById('video').srcObject=stream;
- }catch(e){ alert('Camera permission needed. Please allow camera and try again. Demo mode will start.'); startDemo(); }
- startAI();
+  video.srcObject=stream;
+  await video.play();
+ }catch(e){ alert('Camera blocked. Using Demo Mode.'); startDemo(); return; }
+ await initAI();
 }
 function startDemo(){
- // If no camera, show gradient demo background
- document.body.style.background='linear-gradient(135deg,#1e3a8a,#7c3aed,#db2777)';
+ document.getElementById('start').style.display='none';
+ isDemo=true;
+ video.style.display='none';
+ document.body.style.background='linear-gradient(160deg,#0f172a,#7c3aed 50%,#db2777)';
+ document.getElementById('engineText').innerText='AI Engine: Demo Mode';
+ runLoop();
+}
+async function initAI(){
+ // REAL FaceDetector API - Built into Chrome / Android
+ if('FaceDetector' in window){
+   try{ detector=new FaceDetector({fastMode:true,maxDetectedFaces:3}); document.getElementById('engineText').innerText='AI Engine: Real Face Detection ON'; }
+   catch(e){ document.getElementById('engineText').innerText='AI Engine: Smart Guide ON'; }
+ } else {
+   document.getElementById('engineText').innerText='AI Engine: Smart Guide ON (Face API not supported)';
+ }
+ runLoop();
 }
 async function switchCamera(){
  facing = facing==='user' ? 'environment' : 'user';
  if(stream) stream.getTracks().forEach(t=>t.stop());
- try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false}); document.getElementById('video').srcObject=stream; }catch(e){}
+ try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false}); video.srcObject=stream; await video.play(); }catch(e){}
 }
-function toggleGrid(){ let g=document.querySelector('.grid'); g.style.display = g.style.display==='none'?'block':'none'; }
+function toggleGrid(){ let g=document.querySelector('.grid'); g.style.display=g.style.display==='none'?'block':'none'; }
 
-// --- SIMULATED AI ENGINE (Prototype Logic) ---
-// In real app, this will be replaced by ML model - Face Detection + Rule of Thirds
-function startAI(){
- setInterval(()=>{
-   // Simulate phone movement - score goes up and down
-   let change = Math.floor(Math.random()*9)-3;
-   score = Math.max(52, Math.min(98, score+change));
-   document.getElementById('score').innerText=score;
-   let guide=document.getElementById('guide');
-   let label=document.getElementById('scoreLabel');
-   if(score<65){ guide.innerText='⬅️ Move a little LEFT'; label.innerText='Adjust'; frameEl.classList.remove('perfect'); frameEl.style.borderColor='#facc15'; }
-   else if(score<82){ guide.innerText='⬆️ Move UP a little - Almost there'; label.innerText='Good'; frameEl.classList.remove('perfect'); }
-   else { guide.innerText='✅ PERFECT! CLICK NOW'; label.innerText='Perfect!'; frameEl.classList.add('perfect'); document.getElementById('aiStatus').innerText='● PERFECT SHOT FOUND'; }
-   // Small frame wobble to feel alive
-   framePos.x = 18 + Math.sin(Date.now()/1000)*1.2;
-   updateFrame();
- },800);
+// --- REAL SCORING LOGIC ---
+// Score = Face Position (Rule of Thirds) + Face Size + Center Balance
+function calculateScore(face){
+ if(!face) return {score:45, msg:'🔍 Show your face in frame', tip:'Move into the light'};
+ let box=face.boundingBox;
+ let vw=window.innerWidth, vh=window.innerHeight;
+ let cx=(box.x+box.width/2)/video.videoWidth*vw;
+ let cy=(box.y+box.height/2)/video.videoHeight*vh;
+ let faceW = box.width/video.videoWidth;
+
+ // Ideal positions: Rule of Thirds points (33% or 66%)
+ let thirdX = vw*0.33, thirdX2 = vw*0.66;
+ let distToThird = Math.min(Math.abs(cx-thirdX), Math.abs(cx-thirdX2), Math.abs(cx-vw/2));
+ let posScore = Math.max(0, 100 - (distToThird / vw * 300));
+
+ // Ideal face size: 25% - 45% of width for portrait
+ let sizeScore = faceW < 0.18 ? 40 + faceW*150 : faceW > 0.55 ? 50 : 95;
+ // Vertical: eyes should be near top third
+ let vertScore = cy < vh*0.55 && cy > vh*0.15 ? 90 : 60;
+
+ let final = Math.round((posScore*0.45 + sizeScore*0.35 + vertScore*0.20));
+ final = Math.max(40, Math.min(99, final));
+
+ let msg='', tip='';
+ if(final<65){ msg = cx < vw*0.5 ? '⬅️ Move RIGHT a little' : '➡️ Move LEFT a little'; tip='Try to put face on the side line, not center'; }
+ else if(final<85){ msg='⬆️ Almost Perfect - Hold Still'; tip='Face size is good. Keep eyes on top line'; }
+ else { msg='✅ PERFECT! CLICK NOW'; tip='Perfect Rule of Thirds + Perfect Face Size'; }
+ if(faceW<0.18) { msg='🔍 Move CLOSER'; tip='Face is too small'; }
+ if(faceW>0.55) { msg='↔️ Move BACK a little'; tip='Face is too big, cutting off'; }
+ return {score:final, msg, tip, cx, cy, w: box.width/video.videoWidth*vw, h: box.height/video.videoHeight*vh};
+}
+
+let lastFace=null;
+async function runLoop(){
+ async function loop(){
+  let result=null;
+  if(!isDemo && detector && video.readyState>=2){
+    try{ let faces=await detector.detect(video); if(faces.length>0) lastFace=faces[0]; result=calculateScore(faces[0]||null); }
+    catch(e){ result=calculateScore(null); }
+  } else if(isDemo){
+    // Demo: moving fake face for testing
+    let t=Date.now()/1000;
+    let fake={boundingBox:{x: 300+Math.sin(t)*120, y:200, width:280, height:340}};
+    // Convert to video coords simulation
+    result=calculateScore(fake);
+    result.cx = window.innerWidth/2 + Math.sin(t)*80;
+    // Draw demo face position
+    frame.style.display='block';
+    frame.style.left=(result.cx-90)+'px'; frame.style.top='22%';
+    frame.style.width='180px'; frame.style.height='280px';
+  } else {
+    // Fallback: No FaceDetector - show center guide frame
+    result={score:72, msg:'📍 Keep subject in yellow box', tip:'Center guide mode - Face API not in this browser'};
+    frame.style.display='block';
+    if(mode==='portrait'){ frame.style.left='20%'; frame.style.top='16%'; frame.style.width='60%'; frame.style.height='62%'; }
+    if(mode==='landscape'){ frame.style.left='8%'; frame.style.top='28%'; frame.style.width='84%'; frame.style.height='42%'; }
+    if(mode==='food'){ frame.style.left='24%'; frame.style.top='32%'; frame.style.width='52%'; frame.style.height='40%'; }
+  }
+
+  if(result && !isDemo && lastFace){
+    let box=lastFace.boundingBox;
+    // Mirror for front camera
+    let vw=window.innerWidth;
+    let left = vw - ((box.x+box.width)/video.videoWidth*vw) - 40;
+    let top = (box.y/video.videoHeight*window.innerHeight) - 50;
+    let w = box.width/video.videoWidth*vw + 80;
+    let h = box.height/video.videoHeight*window.innerHeight + 110;
+    frame.style.display='block';
+    frame.style.left=left+'px'; frame.style.top=top+'px'; frame.style.width=w+'px'; frame.style.height=h+'px';
+  }
+
+  if(result){
+    lastScore=result.score;
+    document.getElementById('score').innerText=result.score;
+    document.getElementById('guide').innerText=result.msg;
+    document.getElementById('tips').innerText='Tip: '+result.tip;
+    document.getElementById('scoreLabel').innerText = result.score>=85?'Perfect!':result.score>=65?'Good':'Adjust';
+    document.getElementById('score').style.color = result.score>=85?'#22c55e':'#facc15';
+    document.getElementById('frameLabel').innerText = result.score>=85?'PERFECT FRAME ✅':'PERFECT FRAME';
+    frame.classList.toggle('perfect', result.score>=85);
+    document.getElementById('statusPill').innerText = result.score>=85?'● PERFECT SHOT':'● LIVE';
+    document.getElementById('statusPill').style.background = result.score>=85?'#22c55e':'#facc15';
+  }
+  requestAnimationFrame(loop);
+ }
+ loop();
 }
 
 function takePhoto(){
- let video=document.getElementById('video');
- let c=document.getElementById('captureCanvas');
- c.width=video.videoWidth||1080; c.height=video.videoHeight||1920;
- let ctx=c.getContext('2d');
- if(video.srcObject){ ctx.drawImage(video,0,0,c.width,c.height); } else { ctx.fillStyle='#7c3aed'; ctx.fillRect(0,0,c.width,c.height); ctx.fillStyle='#fff'; ctx.font='60px Arial'; ctx.fillText('Perfect Shot Demo',100,500); }
- // Draw frame overlay on photo
- ctx.strokeStyle='#22c55e'; ctx.lineWidth=8; ctx.strokeRect(c.width*0.18,c.height*0.15,c.width*0.64,c.height*0.62);
- let url=c.toDataURL('image/png');
- document.getElementById('shotImg').src=url;
- document.getElementById('previewScore').innerText=`Score: ${score} / 100 ${score>82?'🎉':'👍'}`;
- document.getElementById('previewTip').innerText = score>82 ? 'Perfect framing! Face is on rule-of-thirds line, horizon is straight.' : 'Good shot! Next time try to get score above 85 for perfect frame.';
+ let c=document.getElementById('cap');
+ if(!isDemo && video.srcObject){
+  c.width=video.videoWidth; c.height=video.videoHeight;
+  let ctx=c.getContext('2d');
+  ctx.translate(c.width,0); ctx.scale(-1,1); // un-mirror
+  ctx.drawImage(video,0,0,c.width,c.height);
+ } else {
+  c.width=1080; c.height=1920; let ctx=c.getContext('2d');
+  let g=ctx.createLinearGradient(0,0,0,1920); g.addColorStop(0,'#7c3aed'); g.addColorStop(1,'#db2777');
+  ctx.fillStyle=g; ctx.fillRect(0,0,1080,1920); ctx.fillStyle='#fff'; ctx.font='bold 60px Arial'; ctx.fillText('Perfect Shot Demo',180,900);
+ }
+ lastPhoto=c.toDataURL('image/png');
+ document.getElementById('shotImg').src=lastPhoto;
+ document.getElementById('previewScore').innerText=`Score: ${lastScore} / 100 ${lastScore>=85?'🎉 Perfect!':'👍 Good'}`;
+ document.getElementById('previewTip').innerText = lastScore>=85 ? 'Perfect Rule of Thirds framing. This photo is ready for Instagram.' : 'Good shot. Try to get 85+ for perfect framing next time.';
  document.getElementById('preview').style.display='flex';
- window._lastPhoto=url;
+ let g=document.getElementById('gallery'); g.innerHTML=`<img src="${lastPhoto}">`+g.innerHTML;
 }
 function closePreview(){ document.getElementById('preview').style.display='none'; }
-function downloadPhoto(){ let a=document.createElement('a'); a.href=window._lastPhoto; a.download='perfect-shot.png'; a.click(); }
+function downloadPhoto(){ let a=document.createElement('a'); a.href=lastPhoto; a.download='perfect-shot-'+Date.now()+'.png'; a.click(); }
+async function sharePhoto(){
+ try{
+  let blob=await (await fetch(lastPhoto)).blob();
+  let file=new File([blob],'perfect-shot.png',{type:'image/png'});
+  if(navigator.share && navigator.canShare({files:[file]})) await navigator.share({files:[file], title:'Perfect Shot'});
+  else { await navigator.clipboard.writeText('My Perfect Shot Score: '+lastScore); alert('Link copied!'); }
+ }catch(e){ alert('Share not supported, please download.'); }
+}
 </script>
 </body>
 </html>
